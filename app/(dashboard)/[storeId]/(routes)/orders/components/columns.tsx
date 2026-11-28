@@ -6,9 +6,9 @@ export type OrderColumn = {
   id: string;
   phone: string;
   address: string;
-  isPaid: boolean;
   totalPrice: string;
   products: string;
+  status: string;
   created: string;
 };
 
@@ -17,6 +17,6 @@ export const columns: ColumnDef<OrderColumn>[] = [
   { accessorKey: 'phone', header: 'Phone' },
   { accessorKey: 'address', header: 'Address' },
   { accessorKey: 'totalPrice', header: 'Total Price' },
-  { accessorKey: 'isPaid', header: 'Paid' },
+  { accessorKey: 'status', header: 'Status' },
   { accessorKey: 'created', header: 'Created' },
 ];

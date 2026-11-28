@@ -16,6 +16,7 @@ const OrdersPage = async (props: { params: Promise<{ storeId: string }> }) => {
       storeId: params.storeId,
     },
     include: {
+      checkout: { select: { amount: true, state: true } },
       orderItems: {
         where: { variant: { product: { storeId: params.storeId } } },
         include: {
@@ -37,15 +38,15 @@ const OrdersPage = async (props: { params: Promise<{ storeId: string }> }) => {
     phone: order.phone,
     address: order.address,
     products: order.orderItems
-      .map((oi) => oi.variant?.product.name ?? '—')
+      .map((oi) => oi.productName ?? oi.variant?.product.name ?? '—')
       .join(', '),
     totalPrice: formatter.format(
-      order.orderItems.reduce((sum, oi) => {
+      order.checkout ? order.checkout.amount / 100 : order.orderItems.reduce((sum, oi) => {
         const price = oi.variant?.price ?? 0;
         return sum + price * oi.quantity;
       }, 0),
     ),
-    isPaid: order.isPaid,
+    status: order.inventoryReview ? 'Inventory review' : order.isPaid ? 'Paid' : order.checkout?.state === 'RELEASED' ? 'Closed' : 'Pending',
     created: format(order.createdAt, 'MMMM do, yyyy', { locale: enUS }),
   }));
 

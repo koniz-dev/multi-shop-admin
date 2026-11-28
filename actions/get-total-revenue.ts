@@ -7,6 +7,7 @@ export const getTotalRevenue = async (storeId: string) => {
       isPaid: true,
     },
     include: {
+      checkout: { select: { amount: true } },
       orderItems: {
         where: { variant: { product: { storeId } } },
         include: {
@@ -17,6 +18,7 @@ export const getTotalRevenue = async (storeId: string) => {
   });
 
   const totalRevenue = paidOrders.reduce((total: number, order) => {
+    if (order.checkout) return total + order.checkout.amount / 100;
     const orderTotal = order.orderItems.reduce((orderSum: number, item) => {
       const price = Number(item.variant.price);
       return orderSum + price * item.quantity;

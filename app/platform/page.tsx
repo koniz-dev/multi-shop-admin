@@ -30,6 +30,7 @@ export default async function PlatformPage({ searchParams }: {
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-8" lang="vi">
       <h1 className="text-3xl font-bold">Super Admin</h1>
+      <Link href="/platform/shops" className="inline-block underline">Shop và API key</Link>
       <h2 className="text-xl font-semibold">Yêu cầu đăng ký</h2>
       <nav aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-4">
         {(Object.keys(filters) as (keyof typeof filters)[]).map((key) => (

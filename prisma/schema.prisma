@@ -53,6 +53,7 @@ model Store {
   colors      Color[]
   sizes       Size[]
   orders      Order[]
+  apiGrants   ApiGrant[]
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
@@ -251,31 +252,111 @@ model Size {
 }
 
 model Order {
-  id         String      @id @default(auto()) @map("_id") @db.ObjectId
-  storeId    String      @db.ObjectId
-  store      Store       @relation(fields: [storeId], references: [id])
-  orderItems OrderItem[]
-  isPaid     Boolean     @default(false)
-  phone      String      @default("")
-  address    String      @default("")
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
+  id              String               @id @default(auto()) @map("_id") @db.ObjectId
+  storeId         String               @db.ObjectId
+  store           Store                @relation(fields: [storeId], references: [id])
+  orderItems      OrderItem[]
+  isPaid          Boolean              @default(false)
+  phone           String               @default("")
+  address         String               @default("")
+  inventoryReview Boolean?
+  checkout        CheckoutReservation?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
 
   @@index([storeId])
 }
 
 model OrderItem {
-  id        String         @id @default(auto()) @map("_id") @db.ObjectId
-  orderId   String         @db.ObjectId
-  order     Order          @relation(fields: [orderId], references: [id])
-  variantId String         @db.ObjectId
-  variant   ProductVariant @relation(fields: [variantId], references: [id])
-  quantity  Int
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  id          String         @id @default(auto()) @map("_id") @db.ObjectId
+  orderId     String         @db.ObjectId
+  order       Order          @relation(fields: [orderId], references: [id])
+  variantId   String         @db.ObjectId
+  variant     ProductVariant @relation(fields: [variantId], references: [id])
+  quantity    Int
+  unitAmount  Int?
+  productName String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
 
   @@index([orderId])
   @@index([variantId])
+}
+
+enum CheckoutState {
+  RESERVED
+  PAID
+  RELEASED
+}
+
+model CheckoutReservation {
+  id              String        @id @default(auto()) @map("_id") @db.ObjectId
+  orderId         String        @unique @db.ObjectId
+  order           Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  storeId         String        @db.ObjectId
+  requestKey      String        @unique
+  fingerprint     String
+  returnCart      String
+  amount          Int
+  state           CheckoutState @default(RESERVED)
+  stripeSessionId String?
+  expiresAt       DateTime
+  reconcileAt     DateTime
+  createdAt       DateTime      @default(now())
+
+  @@index([storeId, state, reconcileAt])
+  @@index([storeId, stripeSessionId])
+}
+
+enum ApiScope {
+  CATALOG_READ
+  CHECKOUT_CREATE
+}
+
+enum ApiKeyEvent {
+  GRANTED
+  ISSUED
+  ROTATED
+  REVOKED
+}
+
+model ApiGrant {
+  id          String          @id @default(auto()) @map("_id") @db.ObjectId
+  storeId     String          @db.ObjectId
+  store       Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  label       String
+  scopes      ApiScope[]
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  version     Int             @default(0)
+  credentials ApiCredential[]
+  events      ApiKeyAudit[]
+  createdAt   DateTime        @default(now())
+
+  @@index([storeId, createdAt])
+}
+
+model ApiCredential {
+  id         String    @id @map("_id") @db.ObjectId
+  grantId    String    @db.ObjectId
+  grant      ApiGrant  @relation(fields: [grantId], references: [id], onDelete: Cascade)
+  secretHash String
+  retiredAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([grantId, createdAt])
+}
+
+model ApiKeyAudit {
+  id           String      @id @default(auto()) @map("_id") @db.ObjectId
+  grantId      String      @db.ObjectId
+  grant        ApiGrant    @relation(fields: [grantId], references: [id], onDelete: Cascade)
+  credentialId String?     @db.ObjectId
+  actorId      String
+  event        ApiKeyEvent
+  createdAt    DateTime    @default(now())
+
+  @@index([grantId, createdAt])
 }
 
 model Image {

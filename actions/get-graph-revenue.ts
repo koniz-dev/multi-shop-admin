@@ -14,6 +14,7 @@ export const getGraphRevenue = async (
       isPaid: true,
     },
     include: {
+      checkout: { select: { amount: true } },
       orderItems: {
         where: { variant: { product: { storeId } } },
         include: {
@@ -28,11 +29,9 @@ export const getGraphRevenue = async (
   // Grouping the orders by month and summing the revenue
   for (const order of paidOrders) {
     const month = order.createdAt.getMonth(); // 0 for Jan, 1 for Feb, ...
-    let revenueForOrder = 0;
-
-    for (const item of order.orderItems) {
-      revenueForOrder += Number(item.variant.price) * item.quantity;
-    }
+    const revenueForOrder = order.checkout ? order.checkout.amount / 100 : order.orderItems.reduce(
+      (sum, item) => sum + item.variant.price * item.quantity, 0,
+    );
 
     // Adding the revenue for this order to the respective month
     monthlyRevenue[month] = (monthlyRevenue[month] || 0) + revenueForOrder;

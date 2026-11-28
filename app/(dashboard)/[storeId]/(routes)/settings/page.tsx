@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 import { requireManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
 import { storefrontOrigin } from '@/lib/storefront-config';
@@ -26,6 +28,7 @@ const SettingsPage = async (props: {
     <div className="flex flex-col">
       <div className="flex-1 space-y-4 p-8 pt-6">
         <SettingsForm initialData={store} />
+        <Link href={`/${store.id}/settings/api-keys`} className="mt-4 inline-block underline">Integration API keys</Link>
         <StorefrontForm
           storeId={store.id}
           status={store.status}

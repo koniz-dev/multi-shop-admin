@@ -89,12 +89,24 @@ Triển khai staging:
 
 ### 4. Checkout và thông tin tích hợp
 
-- [ ] Tạo phiên thanh toán bằng giá và tồn kho của đúng shop. Tạo URL quay về từ cấu hình đã xác minh. Xác minh chữ ký webhook, đối chiếu đơn hàng và bảo đảm sự kiện lặp không cập nhật đơn hoặc tồn kho lần hai.
-- [ ] Thêm `ApiCredential` chứa shop, scope, mã nhận diện, hash của secret, thời hạn và trạng thái thu hồi. Tách API tích hợp khỏi API quản trị.
-- [ ] Cho Super Admin cấp quyền tích hợp trên từng shop. Cho chủ workspace phát hành secret trong phiên đăng nhập và hiển thị một lần. Mail chỉ thông báo và dẫn tới trang thiết lập. Nếu mất secret, chủ workspace xoay vòng key trong phạm vi quyền đã được cấp.
-- [ ] Cho phép thu hồi và xoay vòng có khoảng chuyển tiếp ngắn. Ghi audit cho cấp, xoay vòng và thu hồi. Chặn truy cập bằng key đã hết hạn hoặc dùng ngoài shop và scope.
+- [x] Tạo phiên Stripe bằng giá và tồn kho của đúng shop, giữ hàng có thời hạn và dùng URL quay về từ cấu hình. Xác minh chữ ký webhook, đối chiếu đơn và xử lý sự kiện lặp mà không thay đổi đơn hoặc tồn kho lần hai.
+- [x] Thêm `ApiGrant` cho shop, scope, thời hạn và trạng thái thu hồi, cùng `ApiCredential` cho mã nhận diện và hash của secret. Tách API tích hợp khỏi API quản trị.
+- [x] Cho Super Admin cấp quyền tích hợp theo shop. Super Admin và chủ shop có thể phát hành secret trong phiên đăng nhập. Secret chỉ hiện trong kết quả phát hành hoặc xoay vòng.
+- [x] Cho phép xoay vòng với thời gian chuyển tiếp tối đa 15 phút và thu hồi toàn bộ key của một quyền ngay lập tức. Ghi audit cho cấp, phát hành, xoay vòng và thu hồi.
+- [ ] Nghiệm thu Stripe test mode, retry, webhook lặp/hết hạn và vòng đời API key trên staging.
 
 Nghiệm thu: Checkout shop A quay về đúng storefront A. Webhook gửi lại không ghi nhận thanh toán hai lần. Key của shop A chỉ gọi được endpoint đã cấp cho A và ngừng hoạt động ngay khi bị thu hồi.
+
+Triển khai Admin/API trước storefront và áp dụng các index Prisma mới trên MongoDB replica set staging. Giữ `STRIPE_API_KEY`, `STRIPE_WEBHOOK_SECRET`, `STOREFRONT_APP_URL` và `FRONTEND_STORE_URL` đúng cho môi trường. Đăng ký bốn sự kiện trên `/api/webhook`: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` và `checkout.session.expired`. Flow trả về có session ID kiểm tra trạng thái đơn qua server. Stock được giữ trong phiên 35 phút, trả lại khi phiên hết hạn hoặc thanh toán thất bại. Bấm quay về từ Stripe vẫn cho phép mở lại phiên. Các phiên thanh toán đã mở trước đợt triển khai tiếp tục dùng webhook tương thích. Đơn cũ đã thanh toán nhưng thiếu hàng hiển thị `Inventory review`.
+
+Trong **Super Admin → Shop và API key**, cấp một quyền có scope và ngày hết hạn. Chủ shop mở **Settings → Integration API keys** để nhận hoặc xoay vòng secret. Tra lịch sử theo shop trong Super Admin. Chia sẻ link trang Settings khi cần thông báo, và giữ secret trong cấu hình backend. Luồng này không gửi secret qua email.
+
+| Endpoint tích hợp | Scope |
+| --- | --- |
+| `GET /api/integrations/<storeId>/catalog?after=<cursor>` | `catalog:read` |
+| `POST /api/integrations/<storeId>/checkout` | `checkout:create` |
+
+Dùng `Authorization: Bearer <secret>`. Checkout nhận `items` gồm `variantId` và `quantity`, có thể gửi `storefrontSlug` để quay về storefront dùng chung. Client tích hợp tạo `Idempotency-Key` bằng UUID v4 ngẫu nhiên và dùng lại key cho lần thử lại của cùng một giỏ.
 
 ### 5. Chuyển shop hiện tại và chạy pilot
 
