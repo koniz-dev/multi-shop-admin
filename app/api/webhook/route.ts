@@ -51,21 +51,20 @@ export async function POST(req: Request) {
 
     // 2) For each ordered variant: decrement stock, then disable if empty
     for (const item of order.orderItems) {
-      const variantId = item.variantId;
-      const quantity = item.quantity;
+      const where = { id: item.variantId, product: { storeId: order.storeId } };
 
-      // a) decrement stock
-      const updatedVariant = await prismadb.productVariant.update({
-        where: { id: variantId },
+      // Older orders can contain a variant from another shop.
+      const updated = await prismadb.productVariant.updateMany({
+        where,
         data: {
-          stock: { decrement: quantity },
+          stock: { decrement: item.quantity },
         },
       });
 
       // b) if stock now zero or negative, set status disabled
-      if (updatedVariant.stock <= 0) {
-        await prismadb.productVariant.update({
-          where: { id: variantId },
+      if (updated.count > 0) {
+        await prismadb.productVariant.updateMany({
+          where: { ...where, stock: { lte: 0 } },
           data: { status: 'disabled' },
         });
       }

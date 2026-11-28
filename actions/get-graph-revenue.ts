@@ -15,6 +15,7 @@ export const getGraphRevenue = async (
     },
     include: {
       orderItems: {
+        where: { variant: { product: { storeId } } },
         include: {
           variant: true,
         },

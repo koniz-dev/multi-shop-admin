@@ -1,17 +1,19 @@
+import { isMissingRecord } from '@/lib/prisma-errors';
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
+import { findManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
 
 export async function GET(
   req: Request,
-  { params }: { params: Promise<{ variantId: string }> },
+  { params }: { params: Promise<{ storeId: string; productId: string; variantId: string }> },
 ) {
-  const { variantId } = await params;
+  const { storeId, productId, variantId } = await params;
   if (!variantId) return new NextResponse('Missing variantId', { status: 400 });
 
   try {
     const variant = await prismadb.productVariant.findUnique({
-      where: { id: variantId },
+      where: { id: variantId, productId, product: { storeId }, size: { storeId }, color: { storeId } },
       include: { color: true, size: true, images: true },
     });
     if (!variant) return new NextResponse('Not found', { status: 404 });
@@ -30,7 +32,7 @@ export async function PATCH(
     params: Promise<{ storeId: string; productId: string; variantId: string }>;
   },
 ) {
-  const { storeId, variantId } = await params;
+  const { storeId, productId, variantId } = await params;
 
   try {
     const { userId } = await auth();
@@ -59,13 +61,17 @@ export async function PATCH(
       return new NextResponse('Color is required', { status: 400 });
     }
 
-    const store = await prismadb.store.findFirst({
-      where: { id: storeId, userId },
-    });
+    const store = await findManagedStore(userId, storeId);
     if (!store) return new NextResponse('Unauthorized', { status: 403 });
 
+    const [size, color] = await Promise.all([
+      prismadb.size.findUnique({ where: { id: sizeId, storeId } }),
+      prismadb.color.findUnique({ where: { id: colorId, storeId } }),
+    ]);
+    if (!size || !color) return new NextResponse('Size or color not found', { status: 404 });
+
     const updated = await prismadb.productVariant.update({
-      where: { id: variantId },
+      where: { id: variantId, productId, product: { storeId } },
       data: {
         sku: sku || null,
         price: Number(price),
@@ -89,6 +95,7 @@ export async function PATCH(
 
     return NextResponse.json(updated);
   } catch (error) {
+    if (isMissingRecord(error)) return new NextResponse('Not found', { status: 404 });
     console.log('[PRODUCT_VARIANT_PATCH]', error);
     return new NextResponse('Internal error', { status: 500 });
   }
@@ -102,20 +109,19 @@ export async function DELETE(
     params: Promise<{ storeId: string; productId: string; variantId: string }>;
   },
 ) {
-  const { storeId, variantId } = await params;
+  const { storeId, productId, variantId } = await params;
 
   try {
     const { userId } = await auth();
     if (!userId) return new NextResponse('Unauthenticated', { status: 403 });
 
-    const store = await prismadb.store.findFirst({
-      where: { id: storeId, userId },
-    });
+    const store = await findManagedStore(userId, storeId);
     if (!store) return new NextResponse('Unauthorized', { status: 403 });
 
-    await prismadb.productVariant.delete({ where: { id: variantId } });
+    await prismadb.productVariant.delete({ where: { id: variantId, productId, product: { storeId } } });
     return new NextResponse(null, { status: 204 });
   } catch (error) {
+    if (isMissingRecord(error)) return new NextResponse('Not found', { status: 404 });
     console.log('[PRODUCT_VARIANT_DELETE]', error);
     return new NextResponse('Internal error', { status: 500 });
   }

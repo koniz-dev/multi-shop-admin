@@ -1,3 +1,4 @@
+import { requireManagedStore } from '@/lib/store-access';
 import { format } from 'date-fns';
 import { enUS } from 'date-fns/locale';
 
@@ -12,9 +13,10 @@ interface PageProps {
 
 export default async function ProductsPage({ params }: PageProps) {
   const { storeId } = await params;
+  await requireManagedStore(storeId);
 
   const products = await prismadb.product.findMany({
-    where: { storeId },
+    where: { storeId, category: { storeId } },
     include: { category: true },
     orderBy: { createdAt: 'desc' },
   });

@@ -5,6 +5,7 @@ import { UserButton } from '@clerk/nextjs';
 import StoreSwitcher from '@/components/store-switcher';
 import { MainNav } from '@/components/main-nav';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { manageableStores } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
 
 const Navbar = async () => {
@@ -15,9 +16,7 @@ const Navbar = async () => {
   }
 
   const stores = await prismadb.store.findMany({
-    where: {
-      userId,
-    },
+    where: manageableStores(userId),
   });
 
   return (

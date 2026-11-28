@@ -1,8 +1,5 @@
-import { redirect } from 'next/navigation';
-import { auth } from '@clerk/nextjs/server';
-
 import Navbar from '@/components/navbar';
-import prismadb from '@/lib/prismadb';
+import { requireManagedStore } from '@/lib/store-access';
 import { Fragment } from 'react';
 
 export default async function DashboardLayout(
@@ -17,22 +14,7 @@ export default async function DashboardLayout(
     children
   } = props;
 
-  const { userId } = await auth();
-
-  if (!userId) {
-    redirect('/sign-in');
-  }
-
-  const store = await prismadb.store.findFirst({
-    where: {
-      id: params.storeId,
-      userId,
-    },
-  });
-
-  if (!store) {
-    redirect('/');
-  }
+  await requireManagedStore(params.storeId);
 
   return (
     <Fragment>

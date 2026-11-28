@@ -1,3 +1,4 @@
+import { requireManagedStore } from '@/lib/store-access';
 import { format } from 'date-fns';
 import { enUS } from 'date-fns/locale';
 
@@ -13,6 +14,7 @@ interface PageProps {
 
 const BillboardsPage = async (props: PageProps) => {
   const { storeId } = await props.params;
+  await requireManagedStore(storeId);
 
   const billboards = await prismadb.billboard.findMany({
     where: { storeId },

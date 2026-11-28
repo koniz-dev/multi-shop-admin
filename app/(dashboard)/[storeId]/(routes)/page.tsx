@@ -1,3 +1,4 @@
+import { requireManagedStore } from '@/lib/store-access';
 import { CreditCard, DollarSign, Package } from 'lucide-react';
 
 import { Separator } from '@/components/ui/separator';
@@ -17,6 +18,7 @@ interface DashboardPageProps {
 const DashboardPage: React.FC<DashboardPageProps> = async props => {
   const params = await props.params;
   const { storeId } = params;
+  await requireManagedStore(storeId);
   const totalRevenue = await getTotalRevenue(storeId);
   const graphRevenue = await getGraphRevenue(storeId);
   const salesCount = await getSalesCount(storeId);

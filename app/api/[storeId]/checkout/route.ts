@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 
 import { stripe } from '@/lib/stripe';
 import prismadb from '@/lib/prismadb';
@@ -10,6 +11,14 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
 
+const objectId = z.string().regex(/^[a-f\d]{24}$/i).transform((id) => id.toLowerCase());
+const checkoutInput = z.object({
+  items: z.array(z.object({
+    variantId: objectId,
+    quantity: z.number().int().positive(),
+  })).min(1),
+});
+
 export async function OPTIONS() {
   return NextResponse.json({}, { headers: corsHeaders });
 }
@@ -18,32 +27,43 @@ export async function POST(
   req: Request,
   props: { params: Promise<{ storeId: string }> },
 ) {
-  const { storeId } = await props.params;
-  const { items } = await req.json();
-
-  if (!Array.isArray(items) || items.length === 0) {
-    return new NextResponse('items are required', {
+  const params = await props.params;
+  const shop = objectId.safeParse(params.storeId);
+  const input = checkoutInput.safeParse(await req.json().catch(() => null));
+  if (!shop.success || !input.success) {
+    return new NextResponse('Invalid shop or checkout items', {
       status: 400,
       headers: corsHeaders,
     });
   }
 
-  const variantIds = items.map((i: any) => i.variantId);
+  const storeId = shop.data;
+  const items = new Map(input.data.items.map(({ variantId, quantity }) => [variantId, quantity]));
+  if (items.size !== input.data.items.length) {
+    return new NextResponse('Duplicate variants', { status: 400, headers: corsHeaders });
+  }
 
   const variants = await prismadb.productVariant.findMany({
-    where: { id: { in: variantIds } },
+    where: {
+      id: { in: [...items.keys()] },
+      product: { storeId, category: { storeId } },
+      color: { storeId },
+      size: { storeId },
+    },
     select: {
       id: true,
       price: true,
       product: { select: { name: true } },
     },
   });
+  if (variants.length !== items.size) {
+    return new NextResponse('Variant not found in shop', { status: 404, headers: corsHeaders });
+  }
 
   const line_items: Stripe.Checkout.SessionCreateParams.LineItem[] =
     variants.map((v) => {
-      const item = items.find((i: any) => i.variantId === v.id)!;
       return {
-        quantity: item.quantity,
+        quantity: items.get(v.id)!,
         price_data: {
           currency: 'USD',
           product_data: { name: v.product.name },
@@ -57,9 +77,9 @@ export async function POST(
       storeId,
       isPaid: false,
       orderItems: {
-        create: items.map((i: any) => ({
-          variant: { connect: { id: i.variantId } },
-          quantity: i.quantity,
+        create: variants.map(({ id }) => ({
+          variant: { connect: { id } },
+          quantity: items.get(id)!,
         })),
       },
     },

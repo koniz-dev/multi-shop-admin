@@ -32,11 +32,21 @@ Mốc MVP: chuyển thành công một shop hiện tại và mở một shop m�
 
 ### 1. Workspace và phân quyền
 
-- [ ] Thêm `Workspace`, `WorkspaceMember` và `Store.workspaceId` theo lộ trình tương thích với dữ liệu hiện tại. Giữ Clerk và MongoDB/Prisma.
-- [ ] Thêm kiểm tra quyền dùng chung cho Admin, route xử lý dữ liệu và Super Admin. Khởi tạo Super Admin theo Clerk user ID đã xác minh ở phía server.
-- [ ] Rà soát các truy vấn chi tiết và quan hệ lồng nhau. Kiểm tra đối tượng chính lẫn danh mục, biến thể, đơn hàng liên quan đều thuộc đúng shop.
+- [x] Thêm `Workspace`, `WorkspaceMember` và `Store.workspaceId` theo lộ trình tương thích với dữ liệu hiện tại. Giữ Clerk và MongoDB/Prisma.
+- [x] Thêm kiểm tra quyền dùng chung cho Admin, route xử lý dữ liệu và Super Admin. Khởi tạo Super Admin theo Clerk user ID đã xác minh ở phía server.
+- [x] Rà soát các truy vấn chi tiết và quan hệ lồng nhau. Kiểm tra đối tượng chính lẫn danh mục, biến thể, đơn hàng liên quan đều thuộc đúng shop.
+- [ ] Nghiệm thu luồng Clerk và dữ liệu thực tế trên staging trước khi triển khai.
 
 Nghiệm thu: Hai workspace thử nghiệm hoạt động độc lập. Tài khoản của A bị từ chối khi truy cập dữ liệu hoặc tạo liên kết với dữ liệu của B, kể cả khi biết ID.
+
+Triển khai staging:
+
+1. Trỏ `DATABASE_URL` vào MongoDB staging, rồi chạy `npx prisma db push` để tạo các index workspace và `npx prisma generate` cho client. Dừng và kiểm tra nếu Prisma báo nguy cơ mất dữ liệu.
+2. Đặt `PLATFORM_ADMIN_USER_IDS` trong biến môi trường phía server theo danh sách Clerk user ID của các tài khoản quản trị đã xác minh, phân tách bằng dấu phẩy. Chỉ các tài khoản này truy cập được `/platform`.
+3. Kiểm tra bằng hai tài khoản Clerk. Chủ shop cũ vẫn thấy và quản lý shop có `workspaceId` trống. Shop mới tự vào workspace của người tạo. Sau khi một shop được gán workspace, quyền lấy từ membership.
+4. Thử đọc và sửa tài nguyên của shop B qua đường dẫn shop A, liên kết sản phẩm A với danh mục B, và checkout A với biến thể B. Các thao tác vượt phạm vi phải bị chặn. Kiểm tra lại catalog và checkout bình thường của shop cũ.
+
+Việc backfill shop cũ sang workspace theo đợt thuộc mốc 5. Quyền chủ sở hữu legacy chỉ áp dụng khi `workspaceId` còn trống.
 
 ### 2. Đăng ký, email và Super Admin
 

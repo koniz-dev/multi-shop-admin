@@ -1,3 +1,5 @@
+import { requireManagedStore } from '@/lib/store-access';
+import { notFound } from 'next/navigation';
 import prismadb from '@/lib/prismadb';
 import { format } from 'date-fns';
 import { enUS } from 'date-fns/locale';
@@ -9,10 +11,16 @@ interface PageProps {
 }
 
 export default async function VariantsPage({ params }: PageProps) {
-  const { productId } = await params;
+  const { storeId, productId } = await params;
+  await requireManagedStore(storeId);
+
+  const product = await prismadb.product.findUnique({
+    where: { id: productId, storeId },
+  });
+  if (!product) notFound();
 
   const variants = await prismadb.productVariant.findMany({
-    where: { productId },
+    where: { productId, product: { storeId }, color: { storeId }, size: { storeId } },
     include: { size: true, color: true },
     orderBy: { createdAt: 'desc' },
   });

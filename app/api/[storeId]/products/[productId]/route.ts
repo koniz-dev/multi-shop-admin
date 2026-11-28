@@ -1,5 +1,7 @@
+import { isMissingRecord } from '@/lib/prisma-errors';
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
+import { findManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
 
 // Allowed product statuses
@@ -8,18 +10,19 @@ type Status = (typeof VALID_STATUSES)[number];
 
 export async function GET(
   req: Request,
-  { params }: { params: Promise<{ productId: string }> },
+  { params }: { params: Promise<{ storeId: string; productId: string }> },
 ) {
-  const { productId } = await params;
+  const { storeId, productId } = await params;
   if (!productId) {
     return new NextResponse('Product id is required', { status: 400 });
   }
   try {
     const product = await prismadb.product.findUnique({
-      where: { id: productId },
+      where: { id: productId, storeId, category: { storeId } },
       include: {
         category: true,
         variants: {
+          where: { color: { storeId }, size: { storeId } },
           include: {
             color: true,
             size: true,
@@ -61,10 +64,8 @@ export async function PATCH(
       return new NextResponse('Store id is required', { status: 400 });
     }
 
-    // Verify store ownership
-    const store = await prismadb.store.findFirst({
-      where: { id: storeId, userId },
-    });
+    // Verify access to the shop
+    const store = await findManagedStore(userId, storeId);
     if (!store) {
       return new NextResponse('Unauthorized', { status: 403 });
     }
@@ -72,16 +73,23 @@ export async function PATCH(
     // Prepare update payload
     const updateData: any = { name, description, isFeatured };
     if (status) updateData.status = status;
-    if (categoryId) updateData.categoryId = categoryId;
+    if (categoryId) {
+      const category = await prismadb.category.findUnique({ where: { id: categoryId, storeId } });
+      if (!category) return new NextResponse('Category not found', { status: 404 });
+      updateData.categoryId = categoryId;
+    }
 
     const updated = await prismadb.product.update({
-      where: { id: productId },
+      where: { id: productId, storeId },
       data: updateData,
-      include: { category: true },
+    });
+    const category = await prismadb.category.findUnique({
+      where: { id: updated.categoryId, storeId },
     });
 
-    return NextResponse.json({ success: true, data: updated });
+    return NextResponse.json({ success: true, data: { ...updated, category } });
   } catch (error) {
+    if (isMissingRecord(error)) return new NextResponse('Not found', { status: 404 });
     console.error('[PRODUCT_PATCH]', error);
     return new NextResponse('Internal error', { status: 500 });
   }
@@ -98,22 +106,21 @@ export async function DELETE(
       return new NextResponse('Unauthenticated', { status: 403 });
     }
 
-    // Verify store ownership
-    const store = await prismadb.store.findFirst({
-      where: { id: storeId, userId },
-    });
+    // Verify access to the shop
+    const store = await findManagedStore(userId, storeId);
     if (!store) {
       return new NextResponse('Unauthorized', { status: 403 });
     }
 
     // Perform deletion in a single transaction
     await prismadb.$transaction([
-      prismadb.productVariant.deleteMany({ where: { productId } }),
-      prismadb.product.delete({ where: { id: productId } }),
+      prismadb.productVariant.deleteMany({ where: { productId, product: { storeId } } }),
+      prismadb.product.delete({ where: { id: productId, storeId } }),
     ]);
 
     return new NextResponse(null, { status: 204 });
   } catch (error) {
+    if (isMissingRecord(error)) return new NextResponse('Not found', { status: 404 });
     console.error('[PRODUCT_DELETE]', error);
     return new NextResponse('Internal error', { status: 500 });
   }

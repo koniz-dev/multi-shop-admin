@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { findManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
 import { auth } from '@clerk/nextjs/server';
 
@@ -28,15 +29,10 @@ export async function POST(req: Request, props: { params: Promise<{ storeId: str
       return new NextResponse('Store id is required', { status: 400 });
     }
 
-    const storeByUserId = await prismadb.store.findFirst({
-      where: {
-        id: params.storeId,
-        userId,
-      },
-    });
+    const store = await findManagedStore(userId, params.storeId);
 
-    if (!storeByUserId) {
-      return new NextResponse('Unauthorized', { status: 405 });
+    if (!store) {
+      return new NextResponse('Unauthorized', { status: 403 });
     }
 
     const color = await prismadb.color.create({

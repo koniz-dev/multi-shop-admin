@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
+import { findManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
 
 export async function GET(
@@ -11,7 +12,7 @@ export async function GET(
     return new NextResponse('Missing parameters', { status: 400 });
 
   const variants = await prismadb.productVariant.findMany({
-    where: { productId },
+    where: { productId, product: { storeId }, color: { storeId }, size: { storeId } },
     include: { color: true, size: true, images: true },
     orderBy: { createdAt: 'desc' },
   });
@@ -49,10 +50,17 @@ export async function POST(
     return new NextResponse('Color is required', { status: 400 });
   }
 
-  const store = await prismadb.store.findFirst({
-    where: { id: storeId, userId },
-  });
+  const store = await findManagedStore(userId, storeId);
   if (!store) return new NextResponse('Unauthorized', { status: 403 });
+
+  const [product, size, color] = await Promise.all([
+    prismadb.product.findUnique({ where: { id: productId, storeId } }),
+    prismadb.size.findUnique({ where: { id: sizeId, storeId } }),
+    prismadb.color.findUnique({ where: { id: colorId, storeId } }),
+  ]);
+  if (!product || !size || !color) {
+    return new NextResponse('Product, size or color not found', { status: 404 });
+  }
 
   const variant = await prismadb.productVariant.create({
     data: {
@@ -65,7 +73,7 @@ export async function POST(
       status,
       images: {
         createMany: {
-          data: [...images.map((image: { url: string }) => image)],
+          data: images.map(({ url }: { url: string }) => ({ url })),
         },
       },
     },

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
+import { findManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
 
 export async function POST(
@@ -27,12 +28,13 @@ export async function POST(
       return new NextResponse('Store id is required', { status: 400 });
     }
 
-    const store = await prismadb.store.findFirst({
-      where: { id: storeId, userId },
-    });
+    const store = await findManagedStore(userId, storeId);
     if (!store) {
       return new NextResponse('Unauthorized', { status: 403 });
     }
+
+    const category = await prismadb.category.findUnique({ where: { id: categoryId, storeId } });
+    if (!category) return new NextResponse('Category not found', { status: 404 });
 
     const product = await prismadb.product.create({
       data: {
@@ -85,6 +87,7 @@ export async function GET(
     const products = await prismadb.product.findMany({
       where: {
         storeId,
+        category: { storeId },
         ...(categoryId && { categoryId }),
         ...(status && { status }),
         ...(typeof isFeatured === 'boolean' && { isFeatured }),
@@ -95,6 +98,7 @@ export async function GET(
       include: {
         category: true,
         variants: {
+          where: { color: { storeId }, size: { storeId } },
           include: {
             color: true,
             size: true,

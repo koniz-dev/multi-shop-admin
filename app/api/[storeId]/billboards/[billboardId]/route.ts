@@ -1,9 +1,11 @@
+import { isMissingRecord } from '@/lib/prisma-errors';
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 
+import { findManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
 
-export async function GET(req: Request, props: { params: Promise<{ billboardId: string }> }) {
+export async function GET(req: Request, props: { params: Promise<{ storeId: string; billboardId: string }> }) {
   const params = await props.params;
   try {
     if (!params.billboardId) {
@@ -13,6 +15,7 @@ export async function GET(req: Request, props: { params: Promise<{ billboardId: 
     const billboard = await prismadb.billboard.findUnique({
       where: {
         id: params.billboardId,
+        storeId: params.storeId,
       },
     });
 
@@ -39,25 +42,22 @@ export async function DELETE(
       return new NextResponse('Billboard id is required', { status: 400 });
     }
 
-    const storeByUserId = await prismadb.store.findFirst({
-      where: {
-        id: params.storeId,
-        userId,
-      },
-    });
+    const store = await findManagedStore(userId, params.storeId);
 
-    if (!storeByUserId) {
-      return new NextResponse('Unauthorized', { status: 405 });
+    if (!store) {
+      return new NextResponse('Unauthorized', { status: 403 });
     }
 
     const billboard = await prismadb.billboard.delete({
       where: {
         id: params.billboardId,
+        storeId: params.storeId,
       },
     });
 
     return NextResponse.json(billboard);
   } catch (error) {
+    if (isMissingRecord(error)) return new NextResponse('Not found', { status: 404 });
     console.log('[BILLBOARD_DELETE]', error);
     return new NextResponse('Internal error', { status: 500 });
   }
@@ -91,20 +91,16 @@ export async function PATCH(
       return new NextResponse('Billboard id is required', { status: 400 });
     }
 
-    const storeByUserId = await prismadb.store.findFirst({
-      where: {
-        id: params.storeId,
-        userId,
-      },
-    });
+    const store = await findManagedStore(userId, params.storeId);
 
-    if (!storeByUserId) {
-      return new NextResponse('Unauthorized', { status: 405 });
+    if (!store) {
+      return new NextResponse('Unauthorized', { status: 403 });
     }
 
     const billboard = await prismadb.billboard.update({
       where: {
         id: params.billboardId,
+        storeId: params.storeId,
       },
       data: {
         label,
@@ -114,6 +110,7 @@ export async function PATCH(
 
     return NextResponse.json(billboard);
   } catch (error) {
+    if (isMissingRecord(error)) return new NextResponse('Not found', { status: 404 });
     console.log('[BILLBOARD_PATCH]', error);
     return new NextResponse('Internal error', { status: 500 });
   }

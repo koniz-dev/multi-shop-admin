@@ -1,11 +1,13 @@
+import { isMissingRecord } from '@/lib/prisma-errors';
 import { NextResponse } from 'next/server';
 
+import { findManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
 import { auth } from '@clerk/nextjs/server';
 
 export async function GET(
   req: Request,
-  props: { params: Promise<{ sizeId: string }> },
+  props: { params: Promise<{ storeId: string; sizeId: string }> },
 ) {
   const params = await props.params;
   try {
@@ -16,6 +18,7 @@ export async function GET(
     const size = await prismadb.size.findUnique({
       where: {
         id: params.sizeId,
+        storeId: params.storeId,
       },
     });
 
@@ -42,25 +45,22 @@ export async function DELETE(
       return new NextResponse('Size id is required', { status: 400 });
     }
 
-    const storeByUserId = await prismadb.store.findFirst({
-      where: {
-        id: params.storeId,
-        userId,
-      },
-    });
+    const store = await findManagedStore(userId, params.storeId);
 
-    if (!storeByUserId) {
-      return new NextResponse('Unauthorized', { status: 405 });
+    if (!store) {
+      return new NextResponse('Unauthorized', { status: 403 });
     }
 
     const size = await prismadb.size.delete({
       where: {
         id: params.sizeId,
+        storeId: params.storeId,
       },
     });
 
     return NextResponse.json(size);
   } catch (error) {
+    if (isMissingRecord(error)) return new NextResponse('Not found', { status: 404 });
     console.log('[SIZE_DELETE]', error);
     return new NextResponse('Internal error', { status: 500 });
   }
@@ -88,20 +88,16 @@ export async function PATCH(
       return new NextResponse('Size id is required', { status: 400 });
     }
 
-    const storeByUserId = await prismadb.store.findFirst({
-      where: {
-        id: params.storeId,
-        userId,
-      },
-    });
+    const store = await findManagedStore(userId, params.storeId);
 
-    if (!storeByUserId) {
-      return new NextResponse('Unauthorized', { status: 405 });
+    if (!store) {
+      return new NextResponse('Unauthorized', { status: 403 });
     }
 
     const size = await prismadb.size.update({
       where: {
         id: params.sizeId,
+        storeId: params.storeId,
       },
       data: {
         label: body.label,
@@ -111,6 +107,7 @@ export async function PATCH(
 
     return NextResponse.json(size);
   } catch (error) {
+    if (isMissingRecord(error)) return new NextResponse('Not found', { status: 404 });
     console.log('[SIZE_PATCH]', error);
     return new NextResponse('Internal error', { status: 500 });
   }

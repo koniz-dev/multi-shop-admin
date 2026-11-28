@@ -1,3 +1,4 @@
+import { requireManagedStore } from '@/lib/store-access';
 import { format } from 'date-fns';
 import { enUS } from 'date-fns/locale';
 
@@ -9,12 +10,14 @@ import { OrderClient } from './components/client';
 
 const OrdersPage = async (props: { params: Promise<{ storeId: string }> }) => {
   const params = await props.params;
+  await requireManagedStore(params.storeId);
   const orders = await prismadb.order.findMany({
     where: {
       storeId: params.storeId,
     },
     include: {
       orderItems: {
+        where: { variant: { product: { storeId: params.storeId } } },
         include: {
           variant: {
             include: {

@@ -8,6 +8,7 @@ export const getTotalRevenue = async (storeId: string) => {
     },
     include: {
       orderItems: {
+        where: { variant: { product: { storeId } } },
         include: {
           variant: true,
         },

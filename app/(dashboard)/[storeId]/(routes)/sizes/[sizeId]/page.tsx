@@ -1,16 +1,20 @@
+import { notFound } from 'next/navigation';
+import { requireManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
 
 import { SizeForm } from './components/size-form';
 
 interface PageProps {
-  params: Promise<{ sizeId: string }>;
+  params: Promise<{ storeId: string; sizeId: string }>;
 }
 
 const SizePage = async (props: PageProps) => {
-  const { sizeId } = await props.params;
+  const { storeId, sizeId } = await props.params;
+  await requireManagedStore(storeId);
   const size = sizeId !== 'new'
-    ? await prismadb.size.findUnique({ where: { id: sizeId } })
+    ? await prismadb.size.findUnique({ where: { id: sizeId, storeId } })
     : null;
+  if (sizeId !== 'new' && !size) notFound();
 
   return (
     <div className="flex flex-col">

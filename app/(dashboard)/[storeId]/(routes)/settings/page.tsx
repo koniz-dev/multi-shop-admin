@@ -1,7 +1,4 @@
-import { redirect } from 'next/navigation';
-import { auth } from '@clerk/nextjs/server';
-
-import prismadb from '@/lib/prismadb';
+import { requireManagedStore } from '@/lib/store-access';
 
 import { SettingsForm } from './components/settings-form';
 
@@ -9,22 +6,7 @@ const SettingsPage = async (props: {
   params: Promise<{ storeId: string }>;
 }) => {
   const params = await props.params;
-  const { userId } = await auth();
-
-  if (!userId) {
-    redirect('/sign-in');
-  }
-
-  const store = await prismadb.store.findFirst({
-    where: {
-      id: params.storeId,
-      userId,
-    },
-  });
-
-  if (!store) {
-    redirect('/');
-  }
+  const store = await requireManagedStore(params.storeId);
 
   return (
     <div className="flex flex-col">

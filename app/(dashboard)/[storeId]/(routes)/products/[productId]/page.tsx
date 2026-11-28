@@ -1,3 +1,5 @@
+import { notFound } from 'next/navigation';
+import { requireManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
 import { ProductForm } from './components/product-form';
 
@@ -7,11 +9,13 @@ interface PageProps {
 
 export default async function ProductPage({ params }: PageProps) {
   const { storeId, productId } = await params;
+  await requireManagedStore(storeId);
 
   const product =
     productId !== 'new'
-      ? await prismadb.product.findUnique({ where: { id: productId } })
+      ? await prismadb.product.findUnique({ where: { id: productId, storeId } })
       : null;
+  if (productId !== 'new' && !product) notFound();
 
   const categories = await prismadb.category.findMany({
     where: {

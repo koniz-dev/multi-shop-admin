@@ -1,3 +1,4 @@
+import { requireManagedStore } from '@/lib/store-access';
 import { format } from 'date-fns';
 import { enUS } from 'date-fns/locale';
 
@@ -12,6 +13,7 @@ interface PageProps {
 
 const SizesPage = async (props: PageProps) => {
   const params = await props.params;
+  await requireManagedStore(params.storeId);
   const sizes = await prismadb.size.findMany({
     where: {
       storeId: params.storeId,

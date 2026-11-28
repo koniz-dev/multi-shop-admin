@@ -1,17 +1,21 @@
+import { notFound } from 'next/navigation';
+import { requireManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
 
 import { ColorForm } from './components/color-form';
 
 interface PageProps {
-  params: Promise<{ colorId: string }>;
+  params: Promise<{ storeId: string; colorId: string }>;
 }
 
 
 const ColorPage = async (props: PageProps) => {
-  const { colorId } = await props.params;
+  const { storeId, colorId } = await props.params;
+  await requireManagedStore(storeId);
   const color = colorId !== 'new'
-    ? await prismadb.color.findUnique({ where: { id: colorId } })
+    ? await prismadb.color.findUnique({ where: { id: colorId, storeId } })
     : null;
+  if (colorId !== 'new' && !color) notFound();
 
   return (
     <div className="flex flex-col">

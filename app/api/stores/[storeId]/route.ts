@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 
+import { manageableStores } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
 
 export async function PATCH(req: Request, props: { params: Promise<{ storeId: string }> }) {
@@ -26,13 +27,14 @@ export async function PATCH(req: Request, props: { params: Promise<{ storeId: st
     const store = await prismadb.store.updateMany({
       where: {
         id: params.storeId,
-        userId,
+        ...manageableStores(userId),
       },
       data: {
         name,
       },
     });
 
+    if (!store.count) return new NextResponse('Not found', { status: 404 });
     return NextResponse.json(store);
   } catch (error) {
     console.log('[STORE_PATCH]', error);
@@ -56,10 +58,11 @@ export async function DELETE(req: Request, props: { params: Promise<{ storeId: s
     const store = await prismadb.store.deleteMany({
       where: {
         id: params.storeId,
-        userId,
+        ...manageableStores(userId),
       },
     });
 
+    if (!store.count) return new NextResponse('Not found', { status: 404 });
     return NextResponse.json(store);
   } catch (error) {
     console.log('[STORE_DELETE]', error);

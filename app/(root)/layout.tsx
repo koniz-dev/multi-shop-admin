@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@clerk/nextjs/server';
 
+import { manageableStores } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
 import { Fragment } from 'react';
 
@@ -16,9 +17,7 @@ export default async function SetupLayout({
   }
 
   const store = await prismadb.store.findFirst({
-    where: {
-      userId,
-    },
+    where: manageableStores(userId),
   });
 
   if (store) {

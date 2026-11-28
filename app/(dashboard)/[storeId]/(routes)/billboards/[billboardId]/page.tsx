@@ -1,21 +1,26 @@
+import { notFound } from 'next/navigation';
+import { requireManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
 
 import { BillboardForm } from './components/billboard-form';
 
 const BillboardPage = async (
   props: {
-    params: Promise<{ billboardId: string }>;
+    params: Promise<{ storeId: string; billboardId: string }>;
   }
 ) => {
   const params = await props.params;
+  await requireManagedStore(params.storeId);
   let billboard = null;
 
   if (params.billboardId !== 'new') {
     billboard = await prismadb.billboard.findUnique({
       where: {
         id: params.billboardId,
+        storeId: params.storeId,
       },
     });
+    if (!billboard) notFound();
   }
 
   return (
