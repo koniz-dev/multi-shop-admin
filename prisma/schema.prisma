@@ -40,23 +40,32 @@ model WorkspaceMember {
 }
 
 model Store {
-  id          String       @id @default(auto()) @map("_id") @db.ObjectId
+  id          String            @id @default(auto()) @map("_id") @db.ObjectId
   name        String
   userId      String
-  workspaceId String?      @db.ObjectId
-  workspace   Workspace?   @relation(fields: [workspaceId], references: [id], onDelete: NoAction)
+  workspaceId String?           @db.ObjectId
+  workspace   Workspace?        @relation(fields: [workspaceId], references: [id], onDelete: NoAction)
   status      StoreStatus?
+  storefront  StorefrontConfig?
   billboards  Billboard[]
   categories  Category[]
   products    Product[]
   colors      Color[]
   sizes       Size[]
   orders      Order[]
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
 
   @@index([workspaceId])
   @@index([userId])
+}
+
+model StorefrontConfig {
+  id          String  @id @default(auto()) @map("_id") @db.ObjectId
+  storeId     String  @unique @db.ObjectId
+  store       Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  slug        String  @unique
+  billboardId String? @db.ObjectId
 }
 
 enum StoreStatus {

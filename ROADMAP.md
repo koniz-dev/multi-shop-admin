@@ -53,7 +53,8 @@ Việc backfill shop cũ sang workspace theo đợt thuộc mốc 5. Quyền ch�
 - [x] Thêm `AccessRequest`, nhật ký quyết định và dữ liệu theo dõi việc gửi mail. Làm form đăng ký, trang chờ và danh sách yêu cầu tại `/platform`.
 - [x] Lưu yêu cầu trước khi gửi mail. Thông báo cho người vận hành, cho phép gửi lại khi lỗi, giới hạn yêu cầu gửi dồn. Sau quyết định duyệt hoặc từ chối, gửi kết quả cho người đăng ký.
 - [x] Duyệt và cấp quyền theo một giao dịch MongoDB. Ghi ai duyệt, thời điểm và lý do. Thay luồng tạo shop trực tiếp bằng yêu cầu phê duyệt.
-- [ ] Cho người vận hành tạm khóa shop. Cho chủ shop cấu hình banner, xem trước và xuất bản trong phạm vi quyền.
+- [x] Cho chủ shop cấu hình banner và xuất bản trong phạm vi quyền.
+- [ ] Cho người vận hành tạm khóa shop và cho chủ shop xem trước storefront bản nháp.
 - [ ] Nghiệm thu đăng ký, hai quyết định xử lý và gửi email thật trên staging.
 
 Nghiệm thu: Người đăng ký nhận đúng quyền sau khi duyệt. Một yêu cầu chỉ tạo một bộ dữ liệu. Lỗi mail có thể xử lý lại từ danh sách mà không gửi lại đơn.
@@ -72,11 +73,19 @@ Kiểm tra một yêu cầu workspace và một yêu cầu shop, gồm trường
 
 ### 3. Storefront chọn shop lúc chạy
 
-- [ ] Tra slug ở server với một địa chỉ Admin/API dùng chung. Lấy trạng thái, banner và catalog của đúng shop. Chỉ phục vụ shop đã xuất bản cho khách mua.
-- [ ] Chuyển client dữ liệu sang phía server. Giới hạn cache, điều hướng, trang sản phẩm và giỏ hàng theo shop. Bảo toàn dữ liệu giỏ hiện tại cho shop tương ứng trong quá trình chuyển đổi nếu xác định được shop nguồn.
-- [ ] Đưa checkout trình duyệt qua endpoint cùng domain storefront. Định danh lại shop ở server trước khi chuyển tiếp.
+- [x] Tra slug ở server với một địa chỉ Admin/API dùng chung. Lấy trạng thái, banner và catalog của đúng shop. Chỉ phục vụ shop đã xuất bản qua đường dẫn slug.
+- [x] Chuyển client dữ liệu sang phía server. Giới hạn cache, điều hướng, trang sản phẩm và giỏ hàng theo shop. Sao chép giỏ cũ nếu xác định được shop nguồn.
+- [x] Đưa checkout trình duyệt qua endpoint cùng domain storefront. Định danh lại shop ở server trước khi chuyển tiếp.
+- [ ] Nghiệm thu hai shop hiện tại, một shop mới và thanh toán thử trên staging.
 
 Nghiệm thu: Hai shop hiển thị catalog, banner và giỏ hàng riêng trên cùng deployment. Xuất bản shop thứ ba qua Admin mà không đổi cấu hình build.
+
+Triển khai staging:
+
+1. Áp dụng index `StorefrontConfig` trên MongoDB staging, tạo lại Prisma Client và triển khai Admin/API trước. Đặt `STOREFRONT_APP_URL` bằng origin HTTPS của storefront dùng chung. Giữ `FRONTEND_STORE_URL` cho checkout từ URL cũ.
+2. Triển khai storefront với `STOREFRONT_API_URL` trỏ đến `https://<admin>/api`. Có thể giữ nguyên `NEXT_PUBLIC_API_URL` và `DEFAULT_BILLBOARD_ID` cho các tuyến cũ hoặc đặt `STOREFRONT_LEGACY_API_URL` phía server. Xem [cấu hình storefront](https://github.com/koniz-dev/ecommerce-store#runtime-storefront-configuration).
+3. Trong **Store settings → Storefront**, đặt slug, chọn banner của shop và xuất bản. Slug cố định sau khi lưu để bảo toàn đường dẫn. Shop chưa có slug vẫn dùng URL/API hiện tại. URL `/s/<slug>` chỉ hoạt động sau khi xuất bản.
+4. Trên cùng trình duyệt, kiểm tra thêm hàng vào A rồi chuyển sang B, tải lại trang và quay về A. Giỏ dùng ID shop và chỉ chia sẻ giữa URL cũ và URL slug khi hai URL cùng origin và cùng shop. Thử tải một giỏ cũ có shop nguồn đã biết. Kiểm tra checkout theo slug quay lại `/s/<slug>/cart` và checkout cũ quay lại `/cart`.
 
 ### 4. Checkout và thông tin tích hợp
 

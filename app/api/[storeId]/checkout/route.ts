@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { stripe } from '@/lib/stripe';
 import prismadb from '@/lib/prismadb';
 import { isPublicStore } from '@/lib/storefront-access';
+import { findPublicStorefront, storefrontOrigin, storefrontSlug } from '@/lib/storefront-config';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,6 +15,7 @@ const corsHeaders = {
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i).transform((id) => id.toLowerCase());
 const checkoutInput = z.object({
+  storefrontSlug: storefrontSlug.optional(),
   items: z.array(z.object({
     variantId: objectId,
     quantity: z.number().int().positive(),
@@ -41,6 +43,19 @@ export async function POST(
   const storeId = shop.data;
   if (!(await isPublicStore(storeId))) {
     return new NextResponse('Shop not found', { status: 404, headers: corsHeaders });
+  }
+
+  let returnCart = `${process.env.FRONTEND_STORE_URL}/cart`;
+  if (input.data.storefrontSlug) {
+    const storefront = await findPublicStorefront(input.data.storefrontSlug);
+    if (storefront?.store.id !== storeId) {
+      return new NextResponse('Shop not found', { status: 404, headers: corsHeaders });
+    }
+    const origin = storefrontOrigin();
+    if (!origin) {
+      return new NextResponse('Storefront checkout is not configured', { status: 503, headers: corsHeaders });
+    }
+    returnCart = `${origin}/s/${storefront.slug}/cart`;
   }
 
   const items = new Map(input.data.items.map(({ variantId, quantity }) => [variantId, quantity]));
@@ -95,8 +110,8 @@ export async function POST(
     mode: 'payment',
     billing_address_collection: 'required',
     phone_number_collection: { enabled: true },
-    success_url: `${process.env.FRONTEND_STORE_URL}/cart?success=1`,
-    cancel_url: `${process.env.FRONTEND_STORE_URL}/cart?canceled=1`,
+    success_url: `${returnCart}?success=1`,
+    cancel_url: `${returnCart}?canceled=1`,
     metadata: { orderId: order.id },
   });
 
