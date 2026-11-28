@@ -1,0 +1,96 @@
+# Roadmap nền tảng ecommerce đa shop
+
+Trạng thái: Đề xuất triển khai. Roadmap này theo dõi công việc của cả Admin/API và [ecommerce-store](https://github.com/koniz-dev/ecommerce-store).
+
+## Mục tiêu
+
+Vận hành một Admin/API dùng chung và một storefront dùng chung. Khách đăng ký workspace hoặc shop, người vận hành nhận email và duyệt trong Super Admin. Sau khi được duyệt, chủ shop tự cấu hình, xuất bản cửa hàng và quản lý thông tin tích hợp trong phạm vi được cấp. Thêm shop mới không cần đổi biến môi trường hoặc build lại hai ứng dụng.
+
+Mốc MVP: chuyển thành công một shop hiện tại và mở một shop mới trên cùng storefront. Nếu shop mới có backend riêng, người vận hành có thể cấp và thu hồi key giới hạn theo shop từ Super Admin.
+
+## Kiến trúc mục tiêu
+
+| Thành phần | Trách nhiệm |
+| --- | --- |
+| Super Admin ở `/platform` | Duyệt hoặc từ chối yêu cầu, quản lý trạng thái workspace/shop, cấp hoặc thu hồi key, tra lịch sử thao tác |
+| Admin của khách | Đăng nhập bằng Clerk, quản lý dữ liệu các shop được cấp quyền, xem trước hoặc xuất bản storefront |
+| Storefront dùng chung | Tra shop theo slug lúc chạy, hiển thị catalog đã xuất bản, tách cache và giỏ hàng theo shop, thực hiện checkout |
+| API tích hợp | Phục vụ backend của khách bằng key có phạm vi rõ ràng. Scope MVP dự kiến gồm `catalog:read` và `checkout:create` |
+
+- Một workspace đại diện cho một khách hàng và có thể sở hữu nhiều shop. Yêu cầu “Mở workspace” xin quyền quản trị workspace. Yêu cầu “Mở shop” tạo shop trong workspace hiện có hoặc tạo cả hai nếu đây là shop đầu tiên.
+- Dùng `workspaceId` cho quyền sở hữu và thành viên, giữ `storeId` để giới hạn truy vấn catalog, biến thể và đơn hàng. Kiểm tra quyền ở phía server cho từng trang, API và thao tác trên dữ liệu liên quan.
+- Các vai trò MVP là `PLATFORM_ADMIN` và `WORKSPACE_OWNER`. Nhân viên được phân công theo shop triển khai sau pilot.
+- Đăng ký dùng tài khoản Clerk có email xác minh. Phê duyệt gán quyền theo Clerk user ID, và email thông báo dẫn đến màn hình yêu cầu có kiểm tra quyền. Trạng thái yêu cầu `PENDING`, `APPROVED`, `REJECTED` độc lập với trạng thái shop `DRAFT`, `PUBLISHED`, `SUSPENDED`.
+- Storefront dùng đường dẫn `/s/<slug>` trong MVP. Slug là định danh công khai. Bí mật tích hợp nằm ở backend. Quản trị catalog và đơn hàng dùng phiên Clerk cùng quyền workspace/shop.
+
+## Hiện trạng cần thay đổi
+
+- Admin đang kiểm tra quyền theo `Store.userId`. Route tạo store cho phép người dùng đã đăng nhập tạo shop, còn Settings cung cấp URL `/api/<storeId>` để đưa vào storefront. Xem [Prisma schema](prisma/schema.prisma), [API tạo store](app/api/stores/route.ts) và [Settings](app/%28dashboard%29/%5BstoreId%5D/%28routes%29/settings/components/settings-form.tsx).
+- Storefront đọc catalog và gọi checkout từ `NEXT_PUBLIC_API_URL`. Checkout phía Admin dùng một `FRONTEND_STORE_URL` cho URL quay về. Cần chuyển cả cách chọn shop lẫn checkout mới bỏ được cấu hình riêng cho mỗi shop. Xem [lấy sản phẩm](https://github.com/koniz-dev/ecommerce-store/blob/HEAD/actions/get-products.ts) và [Checkout API](app/api/%5BstoreId%5D/checkout/route.ts).
+
+## Các mốc triển khai
+
+### 1. Workspace và phân quyền
+
+- [ ] Thêm `Workspace`, `WorkspaceMember` và `Store.workspaceId` theo lộ trình tương thích với dữ liệu hiện tại. Giữ Clerk và MongoDB/Prisma.
+- [ ] Thêm kiểm tra quyền dùng chung cho Admin, route xử lý dữ liệu và Super Admin. Khởi tạo Super Admin theo Clerk user ID đã xác minh ở phía server.
+- [ ] Rà soát các truy vấn chi tiết và quan hệ lồng nhau. Kiểm tra đối tượng chính lẫn danh mục, biến thể, đơn hàng liên quan đều thuộc đúng shop.
+
+Nghiệm thu: Hai workspace thử nghiệm hoạt động độc lập. Tài khoản của A bị từ chối khi truy cập dữ liệu hoặc tạo liên kết với dữ liệu của B, kể cả khi biết ID.
+
+### 2. Đăng ký, email và Super Admin
+
+- [ ] Thêm `AccessRequest`, nhật ký thao tác và dữ liệu theo dõi việc gửi mail. Làm form đăng ký, trang chờ và danh sách yêu cầu tại `/platform`.
+- [ ] Lưu yêu cầu trước khi gửi mail. Thông báo cho người vận hành, cho phép gửi lại khi lỗi, giới hạn yêu cầu gửi dồn. Sau quyết định duyệt hoặc từ chối, gửi kết quả cho người đăng ký.
+- [ ] Duyệt và cấp quyền theo một thao tác nhất quán, an toàn khi bấm lại hoặc xử lý đồng thời. Ghi ai duyệt, thời điểm và lý do. Thay luồng tạo shop trực tiếp bằng yêu cầu phê duyệt.
+- [ ] Cho người vận hành tạm khóa shop. Cho chủ shop cấu hình banner, xem trước và xuất bản trong phạm vi quyền.
+
+Nghiệm thu: Người đăng ký nhận đúng quyền sau khi duyệt. Một yêu cầu chỉ tạo một bộ dữ liệu. Lỗi mail có thể xử lý lại từ danh sách mà không gửi lại đơn.
+
+### 3. Storefront chọn shop lúc chạy
+
+- [ ] Tra slug ở server với một địa chỉ Admin/API dùng chung. Lấy trạng thái, banner và catalog của đúng shop. Chỉ phục vụ shop đã xuất bản cho khách mua.
+- [ ] Chuyển client dữ liệu sang phía server. Giới hạn cache, điều hướng, trang sản phẩm và giỏ hàng theo shop. Bảo toàn dữ liệu giỏ hiện tại cho shop tương ứng trong quá trình chuyển đổi nếu xác định được shop nguồn.
+- [ ] Đưa checkout trình duyệt qua endpoint cùng domain storefront. Định danh lại shop ở server trước khi chuyển tiếp.
+
+Nghiệm thu: Hai shop hiển thị catalog, banner và giỏ hàng riêng trên cùng deployment. Xuất bản shop thứ ba qua Admin mà không đổi cấu hình build.
+
+### 4. Checkout và thông tin tích hợp
+
+- [ ] Tạo phiên thanh toán bằng giá và tồn kho của đúng shop. Tạo URL quay về từ cấu hình đã xác minh. Xác minh chữ ký webhook, đối chiếu đơn hàng và bảo đảm sự kiện lặp không cập nhật đơn hoặc tồn kho lần hai.
+- [ ] Thêm `ApiCredential` chứa shop, scope, mã nhận diện, hash của secret, thời hạn và trạng thái thu hồi. Tách API tích hợp khỏi API quản trị.
+- [ ] Cho Super Admin cấp quyền tích hợp trên từng shop. Cho chủ workspace phát hành secret trong phiên đăng nhập và hiển thị một lần. Mail chỉ thông báo và dẫn tới trang thiết lập. Nếu mất secret, chủ workspace xoay vòng key trong phạm vi quyền đã được cấp.
+- [ ] Cho phép thu hồi và xoay vòng có khoảng chuyển tiếp ngắn. Ghi audit cho cấp, xoay vòng và thu hồi. Chặn truy cập bằng key đã hết hạn hoặc dùng ngoài shop và scope.
+
+Nghiệm thu: Checkout shop A quay về đúng storefront A. Webhook gửi lại không ghi nhận thanh toán hai lần. Key của shop A chỉ gọi được endpoint đã cấp cho A và ngừng hoạt động ngay khi bị thu hồi.
+
+### 5. Chuyển shop hiện tại và chạy pilot
+
+- [ ] Sao lưu và chạy thử backfill trên staging. Khôi phục chủ workspace từ `Store.userId`, gán workspace, slug và banner theo từng shop. Backfill chạy lại an toàn, giữ nguyên `storeId`, sản phẩm và đơn hàng.
+- [ ] Deploy Admin/API tương thích trước. Deploy storefront theo slug sau và chuyển từng shop qua cấu hình rollout. Duy trì tuyến cũ trong thời gian chuyển đổi với phạm vi rõ ràng, không tạo đường vòng qua các kiểm tra quyền mới.
+- [ ] Kiểm tra một shop cũ và một shop mới xuyên suốt. Theo dõi lỗi gửi mail, cấp quyền, storefront, checkout và webhook. Đối chiếu đơn hàng đã tạo trước và sau khi chuyển.
+- [ ] Thử rollback riêng một shop pilot về tuyến cũ mà vẫn giữ dữ liệu và tiếp nhận webhook cho các phiên checkout đã mở. Khi pilot ổn định, gỡ cấu hình URL tĩnh và tuyến cũ theo đợt.
+
+Nghiệm thu: Người vận hành nhận email, duyệt và cấp key được. Khách xuất bản shop trên storefront đang chạy. Shop cũ vẫn giữ lịch sử và hoàn thành checkout sau khi chuyển.
+
+## Tổ chức repo
+
+**Quyết định cho MVP: giữ hai repo.** `ecommerce-admin` giữ Admin/API, schema và roadmap. `ecommerce-store` giữ storefront. Mỗi ứng dụng có pipeline và deployment riêng. Để phối hợp, thay đổi giao diện API theo trình tự backend hỗ trợ tương thích trước, storefront chuyển sang giao diện mới sau, rồi mới gỡ tuyến cũ. Gắn PR hai repo với cùng mốc roadmap và chạy kiểm tra tích hợp trên staging.
+
+Đánh giá **monorepo** sau mốc 3. Việc gộp đáng làm khi thay đổi hợp đồng API thường xuyên cần sửa cả hai repo, cần chia sẻ schema hoặc kiểu dữ liệu để phát hiện sai khác lúc build, hoặc kiểm tra tích hợp hai app đang tạo ma sát rõ ràng. Kiến trúc đa shop và việc xuất bản shop mới không phụ thuộc vào quyết định gộp.
+
+Nếu chọn gộp, hai app hiện dùng npm và cùng phiên bản Next.js/React khai báo, nên có thể bắt đầu bằng npm workspaces. Giữ nguyên hai deployment, hai bộ biến môi trường và cấu hình build theo app. Package dùng chung chỉ chứa hợp đồng API và kiểu dữ liệu client.
+
+```text
+apps/admin
+apps/storefront
+packages/api-contract
+```
+
+Tách việc gộp thành một đợt riêng. Giữ lịch sử Git của hai repo, kiểm tra build và preview cho cả hai ứng dụng, rồi chuyển pipeline sau khi hành vi tương đương. Tránh gộp cùng đợt chuyển dữ liệu tenant.
+
+## Quyết định còn mở
+
+- [ ] **Tài khoản nhận tiền.** Pilot có thể dùng luồng Stripe hiện tại cho shop do nền tảng vận hành. Nếu từng chủ shop tự nhận tiền, chọn cấu hình [Stripe Connect](https://docs.stripe.com/connect/charges) và hoàn tất onboarding tài khoản nhận tiền trước khi bật thanh toán thật cho họ.
+- [ ] **Email vận hành.** Chốt địa chỉ nhận yêu cầu, domain gửi, nhà cung cấp và cách theo dõi mail lỗi trước khi nghiệm thu mốc 2.
+- [ ] **Mở rộng sau pilot.** Đánh giá domain riêng, quyền nhân viên chi tiết và API ghi dữ liệu cho bên thứ ba theo nhu cầu thực tế.
