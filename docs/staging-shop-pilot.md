@@ -14,7 +14,7 @@ Phạm vi gồm một shop cũ có storefront đang chạy và một shop mới 
 
 Tạo môi trường staging riêng cho từng repo. Trên Vercel có thể dùng Preview giới hạn theo nhánh staging và gắn các origin ổn định. Đặt biến trong đúng môi trường rồi deploy lại để deployment nhận giá trị mới. Giữ secret trong phần cấu hình môi trường hoặc secret manager. [Vercel Environment Variables](https://vercel.com/docs/environment-variables)
 
-Dùng Node 22 cho cả hai app trong đợt nghiệm thu. Trước khi deploy, kiểm tra bước cài dependency sạch. Nếu `npm ci` báo lệch lockfile, xử lý riêng trước khi ghi nhận build staging đạt. Hai repo hiện khai báo Next.js 16 và React 19.2 trong `package.json`, trong khi lockfile vẫn chứa Next.js 15 và React 19.1.
+Dùng Node 22 cho cả hai app trong đợt nghiệm thu. Chạy `npm ci` từ lockfile đã commit, rồi chạy `npm run build` với cấu hình staging tương ứng. Khi đổi phiên bản Next.js, dùng thư mục build sạch để tránh lấy kiểu cũ từ cache `.next/dev`. Dừng nếu bước cài hoặc build lỗi. Chạy thành công trên máy phát triển chỉ xác nhận cài đặt và biên dịch. Nghiệm thu staging cần xác nhận riêng với cấu hình và dịch vụ staging.
 
 ### Admin/API
 
