@@ -7,6 +7,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "next lint",
+    "pilot:shops": "node scripts/pilot-shops.mjs",
     "prisma:setup": "npx prisma format && npx prisma validate && npx prisma generate"
   },
   "dependencies": {

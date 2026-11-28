@@ -31,10 +31,13 @@ export async function PUT(req: Request, { params }: { params: Promise<{ storeId:
     return await prismadb.$transaction(async (tx) => {
       const store = await tx.store.findFirst({
         where: { id: storeId, ...manageableStores(userId) },
-        select: { status: true },
+        select: { status: true, storefront: { select: { pilotRoute: true } } },
       });
       if (!store) return new NextResponse('Shop not found', { status: 404 });
       if (store.status === 'SUSPENDED') return new NextResponse('Shop is suspended', { status: 409 });
+      if (publish && store.storefront?.pilotRoute === 'LEGACY') {
+        return new NextResponse('Pilot routing is managed by the platform operator', { status: 409 });
+      }
 
       if (billboardId && !await tx.billboard.findUnique({
         where: { id: billboardId, storeId },

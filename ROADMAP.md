@@ -110,6 +110,7 @@ Dùng `Authorization: Bearer <secret>`. Checkout nhận `items` gồm `variantId
 
 ### 5. Chuyển shop hiện tại và chạy pilot
 
+- [x] Chuẩn bị CLI backfill có dry run, manifest cho từng shop và lệnh kiểm tra. Chuẩn bị công tắc tuyến slug theo shop và đường quay về cho phiên Stripe đang mở. Xem [runbook pilot staging](docs/staging-shop-pilot.md).
 - [ ] Sao lưu và chạy thử backfill trên staging. Khôi phục chủ workspace từ `Store.userId`, gán workspace, slug và banner theo từng shop. Backfill chạy lại an toàn, giữ nguyên `storeId`, sản phẩm và đơn hàng.
 - [ ] Deploy Admin/API tương thích trước. Deploy storefront theo slug sau và chuyển từng shop qua cấu hình rollout. Duy trì tuyến cũ trong thời gian chuyển đổi với phạm vi rõ ràng, không tạo đường vòng qua các kiểm tra quyền mới.
 - [ ] Kiểm tra một shop cũ và một shop mới xuyên suốt. Theo dõi lỗi gửi mail, cấp quyền, storefront, checkout và webhook. Đối chiếu đơn hàng đã tạo trước và sau khi chuyển.

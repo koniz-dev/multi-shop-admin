@@ -15,7 +15,7 @@ const SettingsPage = async (props: {
   const [config, billboards] = await Promise.all([
     prismadb.storefrontConfig.findUnique({
       where: { storeId: store.id },
-      select: { slug: true, billboardId: true },
+      select: { slug: true, billboardId: true, pilotRoute: true },
     }),
     prismadb.billboard.findMany({
       where: { storeId: store.id },

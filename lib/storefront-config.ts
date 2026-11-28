@@ -6,13 +6,33 @@ export const storefrontSlug = z.string().min(2).max(80).regex(/^[a-z0-9]+(?:-[a-
 
 export function findPublicStorefront(slug: string) {
   return prismadb.storefrontConfig.findUnique({
-    where: { slug, store: { status: 'PUBLISHED' } },
+    where: {
+      slug, store: { status: 'PUBLISHED' },
+      OR: [{ pilotRoute: 'SLUG' }, { pilotRoute: null }, { pilotRoute: { isSet: false } }],
+    },
     select: {
       slug: true,
       billboardId: true,
       store: { select: { id: true, name: true } },
     },
   });
+}
+
+export async function findStorefrontForRouting(slug: string) {
+  const config = await prismadb.storefrontConfig.findUnique({
+    where: { slug },
+    select: {
+      slug: true, billboardId: true, pilotRoute: true, legacyUrl: true,
+      store: { select: { id: true, name: true, status: true } },
+    },
+  });
+  if (!config) return null;
+  const status = config.store.status;
+  if (config.pilotRoute === 'LEGACY') {
+    const legacyUrl = config.legacyUrl && storefrontOrigin(config.legacyUrl);
+    return legacyUrl && (status === null || status === 'PUBLISHED') ? { ...config, legacyUrl } : null;
+  }
+  return status === 'PUBLISHED' ? { ...config, legacyUrl: null } : null;
 }
 
 export function storefrontOrigin(value = process.env.STOREFRONT_APP_URL) {

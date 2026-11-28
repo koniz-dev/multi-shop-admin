@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 interface Props {
   storeId: string;
   status: 'DRAFT' | 'PUBLISHED' | 'SUSPENDED' | null;
-  config: { slug: string; billboardId: string | null } | null;
+  config: { slug: string; billboardId: string | null; pilotRoute: 'LEGACY' | 'SLUG' | null } | null;
   billboards: { id: string; label: string }[];
   storefrontOrigin: string | null;
 }
@@ -21,6 +21,7 @@ export default function StorefrontForm({ storeId, status, config, billboards, st
   const [savedSlug, setSavedSlug] = useState(config?.slug);
   const [published, setPublished] = useState(status === 'PUBLISHED');
   const suspended = status === 'SUSPENDED';
+  const onLegacyRoute = config?.pilotRoute === 'LEGACY';
   const path = savedSlug ? `/s/${savedSlug}` : null;
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -56,7 +57,8 @@ export default function StorefrontForm({ storeId, status, config, billboards, st
     <section className="mt-8 max-w-lg space-y-4">
       <h2 className="text-xl font-semibold">Storefront</h2>
       {suspended && <p role="status">This shop is suspended.</p>}
-      {path && published && (
+      {onLegacyRoute && <p role="status">Pilot traffic currently uses the legacy storefront.</p>}
+      {path && published && !onLegacyRoute && (
         storefrontOrigin
           ? <a href={storefrontOrigin + path} className="underline">{storefrontOrigin + path}</a>
           : <p>Storefront path: <code>{path}</code></p>
@@ -89,7 +91,7 @@ export default function StorefrontForm({ storeId, status, config, billboards, st
         </label>
         <div className="flex gap-3">
           <Button disabled={pending || suspended} type="submit" variant={published ? 'default' : 'outline'}>Save settings</Button>
-          {!published && <Button disabled={pending || suspended} type="submit" value="publish">Publish storefront</Button>}
+          {!published && !onLegacyRoute && <Button disabled={pending || suspended} type="submit" value="publish">Publish storefront</Button>}
         </div>
       </form>
     </section>

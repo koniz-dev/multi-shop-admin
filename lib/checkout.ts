@@ -33,6 +33,15 @@ async function checkoutReturnPath(storeId: string, slug?: string) {
     const origin = storefrontOrigin();
     if (origin) return `${origin}/s/${config.slug}/cart`;
   } else {
+    const pilot = await prismadb.storefrontConfig.findUnique({
+      where: { storeId },
+      select: { legacyUrl: true, pilotRoute: true },
+    });
+    if (pilot?.pilotRoute) {
+      const origin = pilot.legacyUrl && storefrontOrigin(pilot.legacyUrl);
+      if (!origin) throw new CheckoutError(503, 'Legacy checkout return URL is not configured');
+      return `${origin}/cart`;
+    }
     const value = process.env.FRONTEND_STORE_URL;
     if (value) {
       try {

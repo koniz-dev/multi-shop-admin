@@ -62,11 +62,18 @@ model Store {
 }
 
 model StorefrontConfig {
-  id          String  @id @default(auto()) @map("_id") @db.ObjectId
-  storeId     String  @unique @db.ObjectId
-  store       Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  slug        String  @unique
-  billboardId String? @db.ObjectId
+  id          String      @id @default(auto()) @map("_id") @db.ObjectId
+  storeId     String      @unique @db.ObjectId
+  store       Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  slug        String      @unique
+  billboardId String?     @db.ObjectId
+  pilotRoute  PilotRoute?
+  legacyUrl   String?
+}
+
+enum PilotRoute {
+  LEGACY
+  SLUG
 }
 
 enum StoreStatus {
