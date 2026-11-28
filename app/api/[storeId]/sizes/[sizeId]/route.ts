@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 
 import { findManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
+import { isPublicStore } from '@/lib/storefront-access';
 import { auth } from '@clerk/nextjs/server';
 
 export async function GET(
@@ -13,6 +14,10 @@ export async function GET(
   try {
     if (!params.sizeId) {
       return new NextResponse('Size id is required', { status: 400 });
+    }
+
+    if (!(await isPublicStore(params.storeId))) {
+      return new NextResponse('Shop not found', { status: 404 });
     }
 
     const size = await prismadb.size.findUnique({

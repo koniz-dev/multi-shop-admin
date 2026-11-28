@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { findManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
+import { canReadStoreVariant } from '@/lib/storefront-access';
 
 export async function GET(
   req: Request,
@@ -12,12 +13,16 @@ export async function GET(
   if (!variantId) return new NextResponse('Missing variantId', { status: 400 });
 
   try {
+    if (!(await canReadStoreVariant(storeId))) {
+      return new NextResponse('Shop not found', { status: 404 });
+    }
+
     const variant = await prismadb.productVariant.findUnique({
       where: { id: variantId, productId, product: { storeId }, size: { storeId }, color: { storeId } },
       include: { color: true, size: true, images: true },
     });
     if (!variant) return new NextResponse('Not found', { status: 404 });
-    return NextResponse.json(variant);
+    return NextResponse.json(variant, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.log('[PRODUCT_VARIANT_GET]', error);
     return new NextResponse('Internal error', { status: 500 });

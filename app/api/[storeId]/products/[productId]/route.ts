@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { findManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
+import { isPublicStore } from '@/lib/storefront-access';
 
 // Allowed product statuses
 const VALID_STATUSES = ['draft', 'active', 'archived'] as const;
@@ -17,6 +18,10 @@ export async function GET(
     return new NextResponse('Product id is required', { status: 400 });
   }
   try {
+    if (!(await isPublicStore(storeId))) {
+      return new NextResponse('Shop not found', { status: 404 });
+    }
+
     const product = await prismadb.product.findUnique({
       where: { id: productId, storeId, category: { storeId } },
       include: {

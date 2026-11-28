@@ -40,22 +40,97 @@ model WorkspaceMember {
 }
 
 model Store {
-  id          String      @id @default(auto()) @map("_id") @db.ObjectId
+  id          String       @id @default(auto()) @map("_id") @db.ObjectId
   name        String
   userId      String
-  workspaceId String?     @db.ObjectId
-  workspace   Workspace?  @relation(fields: [workspaceId], references: [id], onDelete: NoAction)
+  workspaceId String?      @db.ObjectId
+  workspace   Workspace?   @relation(fields: [workspaceId], references: [id], onDelete: NoAction)
+  status      StoreStatus?
   billboards  Billboard[]
   categories  Category[]
   products    Product[]
   colors      Color[]
   sizes       Size[]
   orders      Order[]
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 
   @@index([workspaceId])
   @@index([userId])
+}
+
+enum StoreStatus {
+  DRAFT
+  PUBLISHED
+  SUSPENDED
+}
+
+enum AccessRequestKind {
+  WORKSPACE
+  SHOP
+}
+
+enum AccessRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AccessEmailKind {
+  NEW_REQUEST
+  DECISION
+}
+
+enum AccessEmailStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model AccessRequest {
+  id                 String              @id @default(auto()) @map("_id") @db.ObjectId
+  submissionKey      String              @unique
+  applicantId        String
+  applicantEmail     String
+  kind               AccessRequestKind
+  status             AccessRequestStatus @default(PENDING)
+  name               String
+  workspaceName      String?
+  targetWorkspaceId  String?             @db.ObjectId
+  createdWorkspaceId String?             @db.ObjectId
+  createdStoreId     String?             @db.ObjectId
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  decision           AccessDecision?
+  emails             AccessEmail[]
+
+  @@index([applicantId, createdAt])
+  @@index([status, createdAt])
+}
+
+model AccessDecision {
+  id         String              @id @default(auto()) @map("_id") @db.ObjectId
+  requestId  String              @unique @db.ObjectId
+  request    AccessRequest       @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  reviewerId String
+  status     AccessRequestStatus
+  reason     String?
+  createdAt  DateTime            @default(now())
+}
+
+model AccessEmail {
+  id          String            @id @default(auto()) @map("_id") @db.ObjectId
+  requestId   String            @db.ObjectId
+  request     AccessRequest     @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  kind        AccessEmailKind
+  status      AccessEmailStatus @default(PENDING)
+  attempts    Int               @default(0)
+  availableAt DateTime          @default(now())
+  sentAt      DateTime?
+  providerId  String?
+  lastError   String?
+
+  @@unique([requestId, kind])
 }
 
 model Billboard {

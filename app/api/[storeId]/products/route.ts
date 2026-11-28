@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { findManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
+import { isPublicStore } from '@/lib/storefront-access';
 
 export async function POST(
   req: Request,
@@ -66,6 +67,10 @@ export async function GET(
   try {
     if (!storeId) {
       return new NextResponse('Store id is required', { status: 400 });
+    }
+
+    if (!(await isPublicStore(storeId))) {
+      return new NextResponse('Shop not found', { status: 404 });
     }
 
     const url = new URL(req.url);

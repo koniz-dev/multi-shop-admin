@@ -50,12 +50,25 @@ Việc backfill shop cũ sang workspace theo đợt thuộc mốc 5. Quyền ch�
 
 ### 2. Đăng ký, email và Super Admin
 
-- [ ] Thêm `AccessRequest`, nhật ký thao tác và dữ liệu theo dõi việc gửi mail. Làm form đăng ký, trang chờ và danh sách yêu cầu tại `/platform`.
-- [ ] Lưu yêu cầu trước khi gửi mail. Thông báo cho người vận hành, cho phép gửi lại khi lỗi, giới hạn yêu cầu gửi dồn. Sau quyết định duyệt hoặc từ chối, gửi kết quả cho người đăng ký.
-- [ ] Duyệt và cấp quyền theo một thao tác nhất quán, an toàn khi bấm lại hoặc xử lý đồng thời. Ghi ai duyệt, thời điểm và lý do. Thay luồng tạo shop trực tiếp bằng yêu cầu phê duyệt.
+- [x] Thêm `AccessRequest`, nhật ký quyết định và dữ liệu theo dõi việc gửi mail. Làm form đăng ký, trang chờ và danh sách yêu cầu tại `/platform`.
+- [x] Lưu yêu cầu trước khi gửi mail. Thông báo cho người vận hành, cho phép gửi lại khi lỗi, giới hạn yêu cầu gửi dồn. Sau quyết định duyệt hoặc từ chối, gửi kết quả cho người đăng ký.
+- [x] Duyệt và cấp quyền theo một giao dịch MongoDB. Ghi ai duyệt, thời điểm và lý do. Thay luồng tạo shop trực tiếp bằng yêu cầu phê duyệt.
 - [ ] Cho người vận hành tạm khóa shop. Cho chủ shop cấu hình banner, xem trước và xuất bản trong phạm vi quyền.
+- [ ] Nghiệm thu đăng ký, hai quyết định xử lý và gửi email thật trên staging.
 
 Nghiệm thu: Người đăng ký nhận đúng quyền sau khi duyệt. Một yêu cầu chỉ tạo một bộ dữ liệu. Lỗi mail có thể xử lý lại từ danh sách mà không gửi lại đơn.
+
+Triển khai staging: dùng MongoDB replica set, áp dụng index mới bằng `npx prisma db push` và tạo lại Prisma Client. Chạy thử với hai tài khoản Clerk có email chính đã xác minh. Shop mới ở trạng thái `DRAFT`; shop hiện tại chưa có trạng thái giữ quyền truy cập storefront như trước.
+
+| Biến môi trường phía server | Ý nghĩa |
+| --- | --- |
+| `PLATFORM_ADMIN_USER_IDS` | Clerk user ID của người duyệt, phân tách bằng dấu phẩy |
+| `ADMIN_APP_URL` | URL gốc của Admin, dùng cho link trong mail |
+| `RESEND_API_KEY` | Khóa gửi mail của [Resend](https://resend.com/docs/api-reference/emails/send-email) |
+| `ACCESS_EMAIL_FROM` | Địa chỉ gửi thuộc domain đã xác minh |
+| `ACCESS_REQUEST_RECIPIENT` | Địa chỉ người vận hành nhận yêu cầu mới |
+
+Kiểm tra một yêu cầu workspace và một yêu cầu shop, gồm trường hợp shop đầu tiên, workspace có sẵn và từ chối. Thử bấm duyệt hai lần đồng thời. Tạm dùng cấu hình mail lỗi trên staging để xác nhận yêu cầu vẫn được lưu và nút gửi lại hoạt động sau khi sửa cấu hình.
 
 ### 3. Storefront chọn shop lúc chạy
 

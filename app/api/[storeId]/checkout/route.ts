@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { stripe } from '@/lib/stripe';
 import prismadb from '@/lib/prismadb';
+import { isPublicStore } from '@/lib/storefront-access';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -38,6 +39,10 @@ export async function POST(
   }
 
   const storeId = shop.data;
+  if (!(await isPublicStore(storeId))) {
+    return new NextResponse('Shop not found', { status: 404, headers: corsHeaders });
+  }
+
   const items = new Map(input.data.items.map(({ variantId, quantity }) => [variantId, quantity]));
   if (items.size !== input.data.items.length) {
     return new NextResponse('Duplicate variants', { status: 400, headers: corsHeaders });

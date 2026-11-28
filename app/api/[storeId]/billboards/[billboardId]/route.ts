@@ -4,12 +4,17 @@ import { auth } from '@clerk/nextjs/server';
 
 import { findManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
+import { isPublicStore } from '@/lib/storefront-access';
 
 export async function GET(req: Request, props: { params: Promise<{ storeId: string; billboardId: string }> }) {
   const params = await props.params;
   try {
     if (!params.billboardId) {
       return new NextResponse('Billboard id is required', { status: 400 });
+    }
+
+    if (!(await isPublicStore(params.storeId))) {
+      return new NextResponse('Shop not found', { status: 404 });
     }
 
     const billboard = await prismadb.billboard.findUnique({

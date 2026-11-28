@@ -1,19 +1,16 @@
-'use client';
+import { auth } from '@clerk/nextjs/server';
+import { redirect } from 'next/navigation';
 
-import { useStoreModal } from '@/hooks/use-store-modal';
-import { useEffect } from 'react';
+import prismadb from '@/lib/prismadb';
+import { manageableStores } from '@/lib/store-access';
 
-const SetupPage = () => {
-  const onOpen = useStoreModal((state) => state.onOpen);
-  const isOpen = useStoreModal((state) => state.isOpen);
+export default async function SetupPage() {
+  const { userId } = await auth();
+  if (!userId) redirect('/sign-in');
 
-  useEffect(() => {
-    if (!isOpen) {
-      onOpen();
-    }
-  }, [isOpen, onOpen]);
-
-  return null;
-};
-
-export default SetupPage;
+  const store = await prismadb.store.findFirst({
+    where: manageableStores(userId),
+    select: { id: true },
+  });
+  redirect(store ? `/${store.id}` : '/requests');
+}

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { findManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
+import { isPublicStore } from '@/lib/storefront-access';
 import { auth } from '@clerk/nextjs/server';
 
 export async function POST(req: Request, props: { params: Promise<{ storeId: string }> }) {
@@ -55,6 +56,10 @@ export async function GET(req: Request, props: { params: Promise<{ storeId: stri
   try {
     if (!params.storeId) {
       return new NextResponse('Store id is required', { status: 400 });
+    }
+
+    if (!(await isPublicStore(params.storeId))) {
+      return new NextResponse('Shop not found', { status: 404 });
     }
 
     const colors = await prismadb.color.findMany({
