@@ -61,7 +61,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
         <ScrollBar orientation="horizontal" className="mt-4" />
       </ScrollArea>
 
-      <CldUploadWidget onSuccess={onSuccess} uploadPreset="btadrt9x">
+      <CldUploadWidget onSuccess={onSuccess} uploadPreset={process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || 'btadrt9x'}>
         {({ open }) => {
           return (
             <Button

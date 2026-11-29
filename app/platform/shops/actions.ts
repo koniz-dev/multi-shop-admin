@@ -1,5 +1,7 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
+
 import { grantApiAccess } from '@/lib/api-credentials';
 import { apiKeyId, grantInput, manageApiKey, refreshApiKeyPages, type ApiKeyActionState } from '@/lib/api-key-actions';
 import { requirePlatformAdmin } from '@/lib/platform-access';
@@ -27,4 +29,45 @@ export async function managePlatformKey(storeId: string, _state: ApiKeyActionSta
   const actorId = await requirePlatformAdmin();
   if (!apiKeyId.safeParse(storeId).success) return { error: 'Shop không hợp lệ.' };
   return manageApiKey(storeId, actorId, form);
+}
+
+export async function setShopSuspended(
+  storeId: string,
+  suspend: boolean,
+  _state: { error?: string },
+): Promise<{ error?: string }> {
+  await requirePlatformAdmin();
+  if (!apiKeyId.safeParse(storeId).success) return { error: 'Shop không hợp lệ.' };
+
+  try {
+    const shop = await prismadb.store.findUnique({
+      where: { id: storeId },
+      select: { status: true, statusBeforeSuspension: true, updatedAt: true },
+    });
+    if (!shop) return { error: 'Shop không tồn tại.' };
+    if (suspend ? shop.status !== 'SUSPENDED' : shop.status === 'SUSPENDED') {
+      const { count } = await prismadb.store.updateMany({
+        where: {
+          id: storeId,
+          updatedAt: shop.updatedAt,
+          ...(shop.status === null
+            ? { OR: [{ status: null }, { status: { isSet: false } }] }
+            : { status: shop.status }),
+        },
+        data: shop.status === 'SUSPENDED'
+          ? {
+              status: shop.statusBeforeSuspension === 'LEGACY' ? null : shop.statusBeforeSuspension ?? 'DRAFT',
+              statusBeforeSuspension: null,
+            }
+          : { status: 'SUSPENDED', statusBeforeSuspension: shop.status ?? 'LEGACY' },
+      });
+      if (count === 0) return { error: 'Trạng thái shop vừa thay đổi. Hãy tải lại trang và thử lại.' };
+    }
+    revalidatePath(`/platform/shops/${storeId}`);
+    revalidatePath(`/${storeId}/settings`);
+    return {};
+  } catch (error) {
+    console.error('[SHOP_SUSPENSION]', error);
+    return { error: 'Không thể cập nhật trạng thái shop. Vui lòng thử lại.' };
+  }
 }

@@ -46,6 +46,7 @@ model Store {
   workspaceId String?           @db.ObjectId
   workspace   Workspace?        @relation(fields: [workspaceId], references: [id], onDelete: NoAction)
   status      StoreStatus?
+  statusBeforeSuspension PreviousStoreStatus?
   storefront  StorefrontConfig?
   billboards  Billboard[]
   categories  Category[]
@@ -80,6 +81,12 @@ enum StoreStatus {
   DRAFT
   PUBLISHED
   SUSPENDED
+}
+
+enum PreviousStoreStatus {
+  LEGACY
+  DRAFT
+  PUBLISHED
 }
 
 enum AccessRequestKind {

@@ -1,5 +1,7 @@
 # Roadmap nền tảng ecommerce đa shop
 
+Dự án cá nhân có thể chạy cục bộ rồi triển khai trực tiếp theo [SETUP.md](SETUP.md). Các mục staging ghi nhận kết quả nghiệm thu trên môi trường staging riêng.
+
 Trạng thái: Đề xuất triển khai. Roadmap này theo dõi công việc của cả Admin/API và [ecommerce-store](https://github.com/koniz-dev/ecommerce-store).
 
 ## Mục tiêu
@@ -54,7 +56,7 @@ Việc backfill shop cũ sang workspace theo đợt thuộc mốc 5. Quyền ch�
 - [x] Lưu yêu cầu trước khi gửi mail. Thông báo cho người vận hành, cho phép gửi lại khi lỗi, giới hạn yêu cầu gửi dồn. Sau quyết định duyệt hoặc từ chối, gửi kết quả cho người đăng ký.
 - [x] Duyệt và cấp quyền theo một giao dịch MongoDB. Ghi ai duyệt, thời điểm và lý do. Thay luồng tạo shop trực tiếp bằng yêu cầu phê duyệt.
 - [x] Cho chủ shop cấu hình banner và xuất bản trong phạm vi quyền.
-- [ ] Cho người vận hành tạm khóa shop và cho chủ shop xem trước storefront bản nháp.
+- [x] Cho người vận hành tạm khóa và khôi phục shop trong Super Admin. Chủ shop xem trước banner và sản phẩm nổi bật đã lưu trong Admin.
 - [ ] Nghiệm thu đăng ký, hai quyết định xử lý và gửi email thật trên staging.
 
 Nghiệm thu: Người đăng ký nhận đúng quyền sau khi duyệt. Một yêu cầu chỉ tạo một bộ dữ liệu. Lỗi mail có thể xử lý lại từ danh sách mà không gửi lại đơn.

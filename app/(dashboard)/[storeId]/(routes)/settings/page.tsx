@@ -36,6 +36,7 @@ const SettingsPage = async (props: {
           billboards={billboards}
           storefrontOrigin={storefrontOrigin()}
         />
+        <Link href={`/${store.id}/settings/preview`} className="inline-block underline">Preview storefront</Link>
       </div>
     </div>
   );
