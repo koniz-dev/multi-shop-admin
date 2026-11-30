@@ -67,9 +67,8 @@ Triển khai staging: dùng MongoDB replica set, áp dụng index mới bằng `
 | --- | --- |
 | `PLATFORM_ADMIN_USER_IDS` | Clerk user ID của người duyệt, phân tách bằng dấu phẩy |
 | `ADMIN_APP_URL` | URL gốc của Admin, dùng cho link trong mail |
-| `RESEND_API_KEY` | Khóa gửi mail của [Resend](https://resend.com/docs/api-reference/emails/send-email) |
-| `ACCESS_EMAIL_FROM` | Địa chỉ gửi thuộc domain đã xác minh |
-| `ACCESS_REQUEST_RECIPIENT` | Địa chỉ người vận hành nhận yêu cầu mới |
+| `GMAIL_ADDRESS` | Địa chỉ gửi và hộp thư người vận hành nhận yêu cầu mới |
+| `GMAIL_APP_PASSWORD` | Mật khẩu ứng dụng dùng để gửi qua [Gmail SMTP](https://developers.google.com/workspace/gmail/imap/imap-smtp) |
 
 Kiểm tra một yêu cầu workspace và một yêu cầu shop, gồm trường hợp shop đầu tiên, workspace có sẵn và từ chối. Thử bấm duyệt hai lần đồng thời. Tạm dùng cấu hình mail lỗi trên staging để xác nhận yêu cầu vẫn được lưu và nút gửi lại hoạt động sau khi sửa cấu hình.
 
@@ -139,5 +138,5 @@ Tách việc gộp thành một đợt riêng. Giữ lịch sử Git của hai r
 ## Quyết định còn mở
 
 - [ ] **Tài khoản nhận tiền.** Pilot có thể dùng luồng Stripe hiện tại cho shop do nền tảng vận hành. Nếu từng chủ shop tự nhận tiền, chọn cấu hình [Stripe Connect](https://docs.stripe.com/connect/charges) và hoàn tất onboarding tài khoản nhận tiền trước khi bật thanh toán thật cho họ.
-- [ ] **Email vận hành.** Chốt địa chỉ nhận yêu cầu, domain gửi, nhà cung cấp và cách theo dõi mail lỗi trước khi nghiệm thu mốc 2.
+- [ ] **Email vận hành.** Điền tài khoản Gmail, kiểm tra hai loại email và cách theo dõi lỗi gửi trước khi nghiệm thu mốc 2.
 - [ ] **Mở rộng sau pilot.** Đánh giá domain riêng, quyền nhân viên chi tiết và API ghi dữ liệu cho bên thứ ba theo nhu cầu thực tế.

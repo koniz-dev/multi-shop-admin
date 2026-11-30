@@ -28,7 +28,7 @@ Dùng Node 22 cho cả hai app trong đợt nghiệm thu. Chạy `npm ci` từ l
 | `STOREFRONT_APP_URL` | Origin HTTPS của storefront staging dùng chung, không kèm `/s/<slug>` |
 | `FRONTEND_STORE_URL` | URL cũ mặc định cho các shop chưa có cấu hình pilot. Shop pilot dùng `legacyUrl` trong manifest |
 | `STRIPE_API_KEY`, `STRIPE_WEBHOOK_SECRET` | API key test và signing secret của webhook staging |
-| `RESEND_API_KEY`, `ACCESS_EMAIL_FROM`, `ACCESS_REQUEST_RECIPIENT` | Key gửi, địa chỉ gửi thuộc domain đã xác minh và hộp thư nhận yêu cầu thử |
+| `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | Địa chỉ Gmail dùng để gửi và nhận yêu cầu thử, cùng mật khẩu ứng dụng của tài khoản đó |
 | `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET` | Nếu thử upload ảnh, dùng cloud staging và tên preset upload của cloud đó |
 
 Đối chiếu các biến Clerk với [tài liệu Clerk](https://clerk.com/docs/guides/development/clerk-environment-variables). Trên Stripe test mode, đăng ký `https://<admin-staging>/api/webhook` cho bốn sự kiện `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` và `checkout.session.expired`. Kiểm tra việc gửi từ Stripe tới endpoint vượt qua lớp bảo vệ deployment và có phản hồi 2xx cho sự kiện hợp lệ. [Stripe Webhooks](https://docs.stripe.com/webhooks)

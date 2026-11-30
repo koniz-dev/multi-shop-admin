@@ -1,6 +1,9 @@
 import type { AccessEmailKind } from '@prisma/client';
+import nodemailer from 'nodemailer';
 
 import prismadb from '@/lib/prismadb';
+
+class AccessEmailError extends Error {}
 
 export async function sendAccessEmail(requestId: string, kind: AccessEmailKind) {
   const now = new Date();
@@ -23,18 +26,19 @@ export async function sendAccessEmail(requestId: string, kind: AccessEmailKind) 
   if (!email) return;
 
   const { request } = email;
-  const key = process.env.RESEND_API_KEY;
-  const from = process.env.ACCESS_EMAIL_FROM;
+  const gmail = process.env.GMAIL_ADDRESS?.trim();
+  const password = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '');
   const base = process.env.ADMIN_APP_URL;
-  const to = kind === 'NEW_REQUEST' ? process.env.ACCESS_REQUEST_RECIPIENT : request.applicantEmail;
   const where = { id: email.id, availableAt: leaseUntil };
 
   let providerId: string;
   try {
-    if (!key || !from || !base || !to) throw new Error('Thiếu cấu hình gửi email.');
-    const origin = new URL(base);
-    if (origin.protocol !== 'https:' && origin.hostname !== 'localhost') {
-      throw new Error('ADMIN_APP_URL phải dùng HTTPS.');
+    if (!gmail || !/^[a-z\d._%+-]+@(?:gmail|googlemail)\.com$/i.test(gmail) || !password) {
+      throw new AccessEmailError('Điền địa chỉ Gmail và App Password để gửi email.');
+    }
+    const origin = base && URL.canParse(base) ? new URL(base) : null;
+    if (!origin || (origin.protocol !== 'https:' && !(origin.protocol === 'http:' && origin.hostname === 'localhost'))) {
+      throw new AccessEmailError('ADMIN_APP_URL phải dùng HTTPS hoặc HTTP localhost.');
     }
 
     const newRequest = kind === 'NEW_REQUEST';
@@ -46,26 +50,37 @@ export async function sendAccessEmail(requestId: string, kind: AccessEmailKind) 
       ? `Yêu cầu ${requestType}: ${request.name}\nNgười đăng ký: ${request.applicantEmail}\n\nXem yêu cầu: ${link.href}`
       : `Yêu cầu ${requestType} “${request.name}” ${result}.${request.decision?.reason ? `\nLý do: ${request.decision.reason}` : ''}\n\nXem kết quả: ${link.href}`;
 
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json',
-        'Idempotency-Key': `access-request/${email.id}`,
-      },
-      body: JSON.stringify({ from, to, subject, text }),
-      signal: AbortSignal.timeout(8_000),
+    const smtp = nodemailer.createTransport({
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      auth: { user: gmail, pass: password },
+      dnsTimeout: 5_000,
+      connectionTimeout: 8_000,
+      greetingTimeout: 8_000,
+      socketTimeout: 10_000,
     });
-    if (!response.ok) throw new Error(`Resend trả về HTTP ${response.status}.`);
-    const data = await response.json();
-    if (typeof data.id !== 'string' || !data.id) throw new Error('Resend không trả về mã email.');
-    providerId = data.id;
+    const sent = await smtp.sendMail({
+      from: { name: 'Ecommerce', address: gmail },
+      to: { name: '', address: newRequest ? gmail : request.applicantEmail },
+      subject,
+      text,
+      messageId: `<access-request.${email.id}@${gmail.split('@')[1]}>`,
+    });
+    if (sent.accepted.length === 0) throw new AccessEmailError('Gmail không chấp nhận người nhận.');
+    providerId = sent.messageId;
   } catch (error) {
+    let lastError = 'Không gửi được email qua Gmail SMTP. Hãy thử lại.';
+    if (error instanceof AccessEmailError) {
+      lastError = error.message;
+    } else if (error && typeof error === 'object' && 'code' in error && error.code === 'EAUTH') {
+      lastError = 'Gmail từ chối đăng nhập. Kiểm tra địa chỉ Gmail và App Password.';
+    }
     await prismadb.accessEmail.updateMany({
       where,
       data: {
         status: 'FAILED',
-        lastError: error instanceof Error ? error.message.slice(0, 180) : 'Không gửi được email.',
+        lastError,
         availableAt: new Date(Date.now() + 15_000),
       },
     });
