@@ -43,6 +43,27 @@ test('an expired checkout returns the items and the use of the code', async ({ r
   await expect.poll(() => state('GIAM20'), { timeout: 25_000 }).toEqual(before);
 });
 
+test('the last item goes to one of five buyers', async ({ request }) => {
+  const where = { id: ids.bagLarge };
+  const stock = async () => (await db.productVariant.findUnique({ where })).stock;
+  const before = await stock();
+  await db.productVariant.update({ where, data: { stock: 1 } });
+  try {
+    const orders = await db.order.count({ where: { storeId: ids.shop } });
+    const answers = await Promise.all([1, 2, 3, 4, 5].map(() => checkout(request, bag(1))));
+    expect(answers.map((answer) => answer.status()).sort()).toEqual([200, 409, 409, 409, 409]);
+    for (const answer of answers.filter((item) => !item.ok())) expect(await answer.text()).toContain('out of stock');
+    expect(await stock()).toBe(0);
+    // The four who were refused leave no order behind.
+    expect(await db.order.count({ where: { storeId: ids.shop } })).toBe(orders + 1);
+
+    await stripe.checkout.sessions.expire((await answers.find((answer) => answer.ok()).json()).sessionId);
+    await expect.poll(stock, { timeout: 25_000 }).toBe(1);
+  } finally {
+    await db.productVariant.update({ where, data: { stock: before } });
+  }
+});
+
 test('the last use of a code goes to one buyer', async ({ request }) => {
   const { id } = await db.discount.create({ data: { storeId: ids.shop, code: 'MOTLAN', kind: 'PERCENT', value: 5, maxUses: 1 } });
   const answers = await Promise.all([1, 2, 3].map(() => checkout(request, bag(1), 'MOTLAN')));
