@@ -4,11 +4,11 @@ A multi-shop commerce platform: owners request a shop, fill it with products and
 
 **Live:** [Admin](https://ecommerce-admin-pi-teal.vercel.app) · [Sample storefront](https://ecommerce-store-rho-seven.vercel.app/s/nha-may) (Stripe test mode, no real payments)
 
-![Dashboard with revenue by month](docs/uat/images/10-tong-quan/02.webp)
+![Dashboard with revenue by month](docs/images/dashboard.webp)
 
-| Storefront | Checkout summary |
+| Products | Storefront |
 |---|---|
-| ![Storefront home](docs/uat/images/05-xem-hang/01.webp) | ![Cart with discount and shipping](docs/uat/images/06-gio-hang/05.webp) |
+| ![Product list in the dashboard](docs/images/products.webp) | ![Storefront home page](docs/images/storefront.webp) |
 
 ## What it does
 
