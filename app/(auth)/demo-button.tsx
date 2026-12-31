@@ -29,10 +29,10 @@ export function DemoButton() {
 
   return (
     <div className="space-y-2">
-      <Button type="button" variant="outline" className="w-full" disabled={state === 'pending' || !clerk.loaded} onClick={start}>
+      <Button type="button" variant="outline" className="w-full text-foreground" disabled={state === 'pending' || !clerk.loaded} onClick={start}>
         {t('start')}{state === 'pending' ? <Loader2 className="animate-spin" /> : <ArrowRight />}
       </Button>
-      {state === 'failed' && <p role="alert" className="text-sm text-destructive">{t('failed')}</p>}
+      {state === 'failed' && <p role="alert" className="rounded-md bg-card px-3 py-2 text-sm text-destructive">{t('failed')}</p>}
     </div>
   );
 }

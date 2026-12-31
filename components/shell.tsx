@@ -29,9 +29,9 @@ function Nav({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () => vo
   const pathname = usePathname();
   const t = useTranslations('nav');
   return (
-    <nav aria-label={t('main')} className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+    <nav aria-label={t('main')} className="flex-1 space-y-4 overflow-y-auto px-3 py-3 [scrollbar-width:thin]">
       {groups.map((group, index) => (
-        <div key={group.label ?? index} className="space-y-1">
+        <div key={group.label ?? index} className="space-y-0.5">
           {group.label && <p className="px-2.5 pb-1 text-xs font-medium text-muted-foreground">{group.label}</p>}
           {group.items.map(({ href, label, icon, exact, match, badge }) => {
             const active = pathname === href || (!exact && pathname.startsWith(`${match ?? href}/`));
