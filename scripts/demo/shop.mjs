@@ -1,7 +1,8 @@
-// Creates "Nhà Mây" with a year of orders. Used by the UAT screenshots and by scripts/demo/seed.mjs.
+// Creates a sample shop with a year of orders. Used by the UAT screenshots, the README pictures and scripts/demo/seed.mjs.
 import { randomBytes } from 'node:crypto';
 
-import { buyers, categories, colors, discounts, draftProduct, homeBanner, photos, products } from './catalog.mjs';
+import * as english from './catalog.en.mjs';
+import * as vietnamese from './catalog.mjs';
 
 const day = 864e5;
 const ago = (days, hour, minute = 0) => {
@@ -22,13 +23,15 @@ function dice(seed) {
 // Oldest first: busy before Tết, quiet in spring, then growing until December.
 const ordersPerMonth = [19, 13, 9, 11, 13, 14, 16, 18, 20, 23, 28, 34];
 
-export async function createShop(db, { ownerId, storefrontUrl, slug = 'nha-may' }) {
+export async function createShop(db, { ownerId, storefrontUrl, lang = 'vi' }) {
+  const { buyers, categories, colors, discounts, draftProduct, homeBanner, photos, products, shop } = lang === 'en' ? english : vietnamese;
+  const { slug, welcomeCode, summerCode } = shop;
   const random = dice(2026);
   const workspace = await db.workspace.create({
-    data: { name: 'Nhà Mây Handmade', createdAt: ago(372), members: { create: { userId: ownerId, role: 'OWNER' } } },
+    data: { name: shop.workspace, createdAt: ago(372), members: { create: { userId: ownerId, role: 'OWNER' } } },
   });
   const { id: storeId } = await db.store.create({ data: {
-    name: 'Nhà Mây', userId: ownerId, workspaceId: workspace.id, status: 'PUBLISHED', shippingFee: 500, freeShippingFrom: 15000, createdAt: ago(372),
+    name: shop.name, userId: ownerId, workspaceId: workspace.id, status: 'PUBLISHED', shippingFee: 500, freeShippingFrom: 15000, createdAt: ago(372),
   } });
   const home = await db.billboard.create({ data: { storeId, ...homeBanner, createdAt: ago(371) } });
   await db.storefrontConfig.create({ data: { storeId, slug, billboardId: home.id } });
@@ -53,7 +56,7 @@ export async function createShop(db, { ownerId, storefrontUrl, slug = 'nha-may' 
     for (const [color, size, price, stock] of product.variants) {
       sizeIds[size] ??= (await db.size.create({ data: { storeId, label: size, createdAt: ago(369) } })).id;
       const variant = await db.productVariant.create({ data: {
-        productId: id, colorId: colorIds[color], sizeId: sizeIds[size], price, stock, sku: `NM-${String(1001 + variants.length)}`, createdAt,
+        productId: id, colorId: colorIds[color], sizeId: sizeIds[size], price, stock, sku: `${shop.sku}-${String(1001 + variants.length)}`, createdAt,
         images: { create: product.photos.map((name) => ({ url: photos[name] })) },
       } });
       byKey[product.key].variants.push(variant.id);
@@ -75,8 +78,8 @@ export async function createShop(db, { ownerId, storefrontUrl, slug = 'nha-may' 
     if (createdAt > new Date()) createdAt.setTime(Date.now() - 40 * 60_000);
     const cents = ({ price }) => Math.round(price * 100);
     const goods = lines.reduce((sum, [variant, quantity]) => sum + quantity * cents(variant), 0);
-    const code = state === 'paid' && random() < 0.16 ? (days > 122 && days < 210 ? 'HE2026' : 'CHAOBAN10') : null;
-    const discountAmount = code ? Math.round(goods * (code === 'HE2026' ? 0.15 : 0.1)) : 0;
+    const code = state === 'paid' && random() < 0.16 ? (days > 122 && days < 210 ? summerCode : welcomeCode) : null;
+    const discountAmount = code ? Math.round(goods * (code === summerCode ? 0.15 : 0.1)) : 0;
     const shippingAmount = goods - discountAmount >= 15000 ? 0 : 500;
     const paid = !['pending', 'closed'].includes(state);
     if (code) uses[code] = (uses[code] ?? 0) + 1;
@@ -84,13 +87,13 @@ export async function createShop(db, { ownerId, storefrontUrl, slug = 'nha-may' 
     const sent = paid && state === 'paid' && days >= 2;
     const arrived = sent && days >= 6;
     const later = (extra) => new Date(+createdAt + extra * day);
-    const carrier = random() < 0.6 ? 'GHN' : 'Viettel Post';
+    const [carrier, prefix] = shop.carriers[random() < 0.6 ? 0 : 1];
     return db.order.create({ data: {
-      storeId, createdAt, locale: 'vi', isPaid: paid,
+      storeId, createdAt, locale: shop.locale, isPaid: paid,
       ...(state === 'review' ? { inventoryReview: true } : {}),
       ...(paid ? { customerName: buyer.name, customerEmail: buyer.email, phone: buyer.phone, address: buyer.address, trackingToken: randomBytes(24).toString('base64url') } : {}),
       ...(sent ? {
-        fulfillment: arrived ? 'DELIVERED' : 'SHIPPED', carrier, trackingCode: `${carrier === 'GHN' ? 'GHN' : 'VTP'}${Math.floor(1e8 + random() * 9e8)}`,
+        fulfillment: arrived ? 'DELIVERED' : 'SHIPPED', carrier, trackingCode: `${prefix}${Math.floor(1e8 + random() * 9e8)}`,
         shippedAt: later(0.9), deliveredAt: arrived ? later(3 + random()) : null,
       } : {}),
       ...(state === 'refunded' ? { refundState: 'REFUNDED', refundAttempt: 1, refundRestock: true, refundedAt: later(1.2), restockedAt: later(1.2) } : {}),

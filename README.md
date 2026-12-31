@@ -1,8 +1,8 @@
-# Ecommerce Admin
+# Multi-shop Admin
 
-A multi-shop commerce platform: owners request a shop, fill it with products and sell on their own storefront, while platform staff approve and supervise. This repo holds the dashboard, the API and the database schema. Customers use [ecommerce-store](https://github.com/koniz-dev/ecommerce-store).
+A multi-shop commerce platform: owners request a shop, fill it with products and sell on their own storefront, while platform staff approve and supervise. This repo holds the dashboard, the API and the database schema. Customers use [multi-shop-storefront](https://github.com/koniz-dev/multi-shop-storefront). Both are part of [multi-shop-platform](https://github.com/koniz-dev/multi-shop-platform).
 
-**Live:** [Admin](https://ecommerce-admin-pi-teal.vercel.app) · [Sample storefront](https://ecommerce-store-rho-seven.vercel.app/s/nha-may) (Stripe test mode, no real payments)
+**Live:** [Admin](https://ecommerce-admin-pi-teal.vercel.app) · [Sample storefront](https://ecommerce-store-rho-seven.vercel.app/s/rattan-house) (Stripe test mode, no real payments)
 
 ![Dashboard with revenue by month](docs/images/dashboard.webp)
 
@@ -30,7 +30,7 @@ Next.js 16, React 19, TypeScript, Prisma with MongoDB, Clerk, Stripe, Cloudinary
 
 ## Run it
 
-Follow [SETUP.md](SETUP.md) (in Vietnamese) for the accounts and keys, then:
+Follow [SETUP.md](SETUP.md) for the accounts and keys, then:
 
 ```bash
 npm install
@@ -41,6 +41,7 @@ npm run dev
 |---|---|
 | `npm run build` | Production build |
 | `npm run test:e2e` | Browser tests for both apps, see [e2e](e2e/README.md) |
+| `npm run pictures` | Retake the README pictures |
 | `npm run uat` | Retake the screenshots and rewrite `docs/uat` |
 | `node --env-file=.env scripts/demo/seed.mjs --storefront=<url>` | Preview adding the sample shop. Add `--apply` to create it |
 

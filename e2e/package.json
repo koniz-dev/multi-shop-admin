@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
+    "pictures": "playwright test -c pictures.config.mjs",
     "uat": "playwright test -c uat.config.mjs && node uat/docs.mjs",
     "report": "playwright show-report results/report"
   },

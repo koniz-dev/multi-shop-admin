@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 
 export const photos = JSON.parse(readFileSync(new URL('./photos.json', import.meta.url)));
 
+export const shop = { name: 'Nhà Mây', workspace: 'Nhà Mây Handmade', slug: 'nha-may', sku: 'NM', locale: 'vi', welcomeCode: 'CHAOBAN10', summerCode: 'HE2026', carriers: [['GHN', 'GHN'], ['Viettel Post', 'VTP']] };
 export const homeBanner = { label: 'Đồ thủ công cho ngôi nhà ấm', imageUrl: photos['banner-nha-may'] };
 export const categories = {
   leather: { name: 'Đồ da', label: 'Da thật, càng dùng càng đẹp màu', imageUrl: photos['banner-do-da'] },

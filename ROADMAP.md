@@ -1,131 +1,131 @@
-# Roadmap nền tảng ecommerce đa shop
+# Multi-shop platform roadmap
 
-Dự án cá nhân có thể chạy cục bộ rồi triển khai trực tiếp theo [SETUP.md](SETUP.md). Các mục staging ghi nhận kết quả nghiệm thu trên môi trường staging riêng.
+This personal project can run locally and be deployed directly by following [SETUP.md](SETUP.md). The staging items record acceptance results from a separate staging environment.
 
-Trạng thái: Đề xuất triển khai. Roadmap này theo dõi công việc của cả Admin/API và [ecommerce-store](https://github.com/koniz-dev/ecommerce-store).
+Status: proposed rollout. This roadmap tracks the work in both the Admin/API and [multi-shop-storefront](https://github.com/koniz-dev/multi-shop-storefront).
 
-## Mục tiêu
+## Goal
 
-Vận hành một Admin/API dùng chung và một storefront dùng chung. Khách đăng ký workspace hoặc shop, người vận hành nhận email và duyệt trong Super Admin. Sau khi được duyệt, chủ shop tự cấu hình, xuất bản cửa hàng và quản lý thông tin tích hợp trong phạm vi được cấp. Thêm shop mới không cần đổi biến môi trường hoặc build lại hai ứng dụng.
+Run one shared Admin/API and one shared storefront. People request a workspace or a shop, and the operator is emailed and approves it in Super Admin. Once approved, owners configure and publish their own shop and manage integration credentials within the access they were given. Adding a shop needs no change to environment variables and no rebuild of either app.
 
-Mốc MVP: chuyển thành công một shop hiện tại và mở một shop mới trên cùng storefront. Nếu shop mới có backend riêng, người vận hành có thể cấp và thu hồi key giới hạn theo shop từ Super Admin.
+MVP milestone: move one existing shop and open one new shop on the same storefront. If the new shop has its own backend, the operator can issue and revoke a key limited to that shop from Super Admin.
 
-## Kiến trúc mục tiêu
+## Target architecture
 
-| Thành phần | Trách nhiệm |
+| Part | Responsibility |
 | --- | --- |
-| Super Admin ở `/platform` | Duyệt hoặc từ chối yêu cầu, quản lý trạng thái workspace/shop, cấp hoặc thu hồi key, tra lịch sử thao tác |
-| Admin của khách | Đăng nhập bằng Clerk, quản lý dữ liệu các shop được cấp quyền, xem trước hoặc xuất bản storefront |
-| Storefront dùng chung | Tra shop theo slug lúc chạy, hiển thị catalog đã xuất bản, tách cache và giỏ hàng theo shop, thực hiện checkout |
-| API tích hợp | Phục vụ backend của khách bằng key có phạm vi rõ ràng. Scope MVP dự kiến gồm `catalog:read` và `checkout:create` |
+| Super Admin at `/platform` | Approve or reject requests, manage workspace and shop status, issue or revoke keys, look up the action history |
+| Customer Admin | Sign in with Clerk, manage the shops they have access to, preview or publish the storefront |
+| Shared storefront | Look up the shop by slug at runtime, show the published catalog, keep cache and carts separate per shop, check out |
+| Integration API | Serve customers' backends with narrowly scoped keys. The planned MVP scopes are `catalog:read` and `checkout:create` |
 
-- Một workspace đại diện cho một khách hàng và có thể sở hữu nhiều shop. Yêu cầu “Mở workspace” xin quyền quản trị workspace. Yêu cầu “Mở shop” tạo shop trong workspace hiện có hoặc tạo cả hai nếu đây là shop đầu tiên.
-- Dùng `workspaceId` cho quyền sở hữu và thành viên, giữ `storeId` để giới hạn truy vấn catalog, biến thể và đơn hàng. Kiểm tra quyền ở phía server cho từng trang, API và thao tác trên dữ liệu liên quan.
-- Các vai trò MVP là `PLATFORM_ADMIN` và `WORKSPACE_OWNER`. Nhân viên được phân công theo shop triển khai sau pilot.
-- Đăng ký dùng tài khoản Clerk có email xác minh. Phê duyệt gán quyền theo Clerk user ID, và email thông báo dẫn đến màn hình yêu cầu có kiểm tra quyền. Trạng thái yêu cầu `PENDING`, `APPROVED`, `REJECTED` độc lập với trạng thái shop `DRAFT`, `PUBLISHED`, `SUSPENDED`.
-- Storefront dùng đường dẫn `/s/<slug>` trong MVP. Slug là định danh công khai. Bí mật tích hợp nằm ở backend. Quản trị catalog và đơn hàng dùng phiên Clerk cùng quyền workspace/shop.
+- A workspace stands for one customer and can own several shops. A request to open a workspace asks for the right to manage one. A request to open a shop creates it in an existing workspace, or creates both if it is the first shop.
+- Use `workspaceId` for ownership and membership, and keep `storeId` to limit catalog, variant and order queries. Check access on the server for every page, API and action on related data.
+- The MVP roles are `PLATFORM_ADMIN` and `WORKSPACE_OWNER`. Staff assigned to single shops come after the pilot.
+- Requests need a Clerk account with a verified email. Approval grants access by Clerk user ID, and the notification email links to a request page that checks access. The request states `PENDING`, `APPROVED` and `REJECTED` are independent of the shop states `DRAFT`, `PUBLISHED` and `SUSPENDED`.
+- The MVP storefront uses the path `/s/<slug>`. The slug is a public identifier. Integration secrets live in the backend. Catalog and order management use a Clerk session plus workspace and shop access.
 
-## Hiện trạng cần thay đổi
+## What had to change
 
-- Admin đang kiểm tra quyền theo `Store.userId`. Route tạo store cho phép người dùng đã đăng nhập tạo shop, còn Settings cung cấp URL `/api/<storeId>` để đưa vào storefront. Xem [Prisma schema](prisma/schema.prisma), [API tạo store](app/api/stores/route.ts) và [Settings](app/%28dashboard%29/%5BstoreId%5D/%28routes%29/settings/components/settings-form.tsx).
-- Storefront đọc catalog và gọi checkout từ `NEXT_PUBLIC_API_URL`. Checkout phía Admin dùng một `FRONTEND_STORE_URL` cho URL quay về. Cần chuyển cả cách chọn shop lẫn checkout mới bỏ được cấu hình riêng cho mỗi shop. Xem [lấy sản phẩm](https://github.com/koniz-dev/ecommerce-store/blob/HEAD/actions/get-products.ts) và [Checkout API](app/api/%5BstoreId%5D/checkout/route.ts).
+- Admin checked access by `Store.userId`. The store route let any signed-in user create a shop, and Settings gave out the `/api/<storeId>` address to put in the storefront. See the [Prisma schema](prisma/schema.prisma), [store API](app/api/stores/route.ts) and [Settings](app/%28dashboard%29/%5BstoreId%5D/%28routes%29/settings/components/settings-form.tsx).
+- The storefront read the catalog and called checkout through `NEXT_PUBLIC_API_URL`. Checkout in Admin used one `FRONTEND_STORE_URL` as the return address. Both the way a shop is chosen and checkout had to change before the per-shop settings could go. See [getting products](https://github.com/koniz-dev/multi-shop-storefront/blob/HEAD/actions/get-products.ts) and the [Checkout API](app/api/%5BstoreId%5D/checkout/route.ts).
 
-## Các mốc triển khai
+## Milestones
 
-### 1. Workspace và phân quyền
+### 1. Workspaces and access
 
-- [x] Thêm `Workspace`, `WorkspaceMember` và `Store.workspaceId` theo lộ trình tương thích với dữ liệu hiện tại. Giữ Clerk và MongoDB/Prisma.
-- [x] Thêm kiểm tra quyền dùng chung cho Admin, route xử lý dữ liệu và Super Admin. Khởi tạo Super Admin theo Clerk user ID đã xác minh ở phía server.
-- [x] Rà soát các truy vấn chi tiết và quan hệ lồng nhau. Kiểm tra đối tượng chính lẫn danh mục, biến thể, đơn hàng liên quan đều thuộc đúng shop.
-- [ ] Nghiệm thu luồng Clerk và dữ liệu thực tế trên staging trước khi triển khai.
+- [x] Add `Workspace`, `WorkspaceMember` and `Store.workspaceId` in a way that stays compatible with current data. Keep Clerk and MongoDB/Prisma.
+- [x] Add shared access checks for Admin, data routes and Super Admin. Set up Super Admin by verified Clerk user ID on the server.
+- [x] Review detail queries and nested relations. Check that the main record and its related categories, variants and orders all belong to the right shop.
+- [ ] Accept the Clerk flow and real data on staging before rollout.
 
-Nghiệm thu: Hai workspace thử nghiệm hoạt động độc lập. Tài khoản của A bị từ chối khi truy cập dữ liệu hoặc tạo liên kết với dữ liệu của B, kể cả khi biết ID.
+Acceptance: two test workspaces work independently. Account A is refused when it reads B's data or links to it, even when it knows the ID.
 
-Triển khai staging:
+Staging rollout:
 
-1. Trỏ `DATABASE_URL` vào MongoDB staging, rồi chạy `npx prisma db push` để tạo các index workspace và `npx prisma generate` cho client. Dừng và kiểm tra nếu Prisma báo nguy cơ mất dữ liệu.
-2. Đặt `PLATFORM_ADMIN_USER_IDS` trong biến môi trường phía server theo danh sách Clerk user ID của các tài khoản quản trị đã xác minh, phân tách bằng dấu phẩy. Chỉ các tài khoản này truy cập được `/platform`.
-3. Kiểm tra bằng hai tài khoản Clerk. Chủ shop cũ vẫn thấy và quản lý shop có `workspaceId` trống. Shop mới tự vào workspace của người tạo. Sau khi một shop được gán workspace, quyền lấy từ membership.
-4. Thử đọc và sửa tài nguyên của shop B qua đường dẫn shop A, liên kết sản phẩm A với danh mục B, và checkout A với biến thể B. Các thao tác vượt phạm vi phải bị chặn. Kiểm tra lại catalog và checkout bình thường của shop cũ.
+1. Point `DATABASE_URL` at the staging MongoDB, then run `npx prisma db push` to create the workspace indexes and `npx prisma generate` for the client. Stop and check if Prisma warns about data loss.
+2. Set `PLATFORM_ADMIN_USER_IDS` on the server to the Clerk user IDs of the verified admin accounts, separated by commas. Only these accounts can open `/platform`.
+3. Check with two Clerk accounts. The old owner still sees and manages shops with an empty `workspaceId`. A new shop joins its creator's workspace. Once a shop has a workspace, access comes from membership.
+4. Try to read and change shop B's resources through shop A's address, link A's product to B's category, and check out in A with B's variant. All of these must be blocked. Check the old shop's normal catalog and checkout again.
 
-Việc backfill shop cũ sang workspace theo đợt thuộc mốc 5. Quyền chủ sở hữu legacy chỉ áp dụng khi `workspaceId` còn trống.
+Moving old shops into workspaces in batches belongs to milestone 5. Legacy ownership only applies while `workspaceId` is empty.
 
-### 2. Đăng ký, email và Super Admin
+### 2. Requests, email and Super Admin
 
-- [x] Thêm `AccessRequest`, nhật ký quyết định và dữ liệu theo dõi việc gửi mail. Làm form đăng ký, trang chờ và danh sách yêu cầu tại `/platform`.
-- [x] Lưu yêu cầu trước khi gửi mail. Thông báo cho người vận hành, cho phép gửi lại khi lỗi, giới hạn yêu cầu gửi dồn. Sau quyết định duyệt hoặc từ chối, gửi kết quả cho người đăng ký.
-- [x] Duyệt và cấp quyền theo một giao dịch MongoDB. Ghi ai duyệt, thời điểm và lý do. Thay luồng tạo shop trực tiếp bằng yêu cầu phê duyệt.
-- [x] Cho chủ shop cấu hình banner và xuất bản trong phạm vi quyền.
-- [x] Cho người vận hành tạm khóa và khôi phục shop trong Super Admin. Chủ shop xem trước banner và sản phẩm nổi bật đã lưu trong Admin.
-- [ ] Nghiệm thu đăng ký, hai quyết định xử lý và gửi email thật trên staging.
+- [x] Add `AccessRequest`, a decision log and mail delivery tracking. Build the request form, the waiting page and the request list at `/platform`.
+- [x] Save the request before sending mail. Notify the operator, allow resending after an error and limit bursts of requests. After a decision, send the result to the applicant.
+- [x] Approve and grant access in one MongoDB transaction. Record who approved, when and why. Replace direct shop creation with an approval request.
+- [x] Let owners set a banner and publish within their access.
+- [x] Let the operator suspend and restore shops in Super Admin. Owners can preview the saved banner and featured products in Admin.
+- [ ] Accept requests, both decisions and real email on staging.
 
-Nghiệm thu: Người đăng ký nhận đúng quyền sau khi duyệt. Một yêu cầu chỉ tạo một bộ dữ liệu. Lỗi mail có thể xử lý lại từ danh sách mà không gửi lại đơn.
+Acceptance: applicants get the right access after approval. One request creates one set of data. Mail errors can be retried from the list without sending the request again.
 
-Triển khai staging: dùng MongoDB replica set, áp dụng index mới bằng `npx prisma db push` và tạo lại Prisma Client. Chạy thử với hai tài khoản Clerk có email chính đã xác minh. Shop mới ở trạng thái `DRAFT`; shop hiện tại chưa có trạng thái giữ quyền truy cập storefront như trước.
+Staging rollout: use a MongoDB replica set, apply the new indexes with `npx prisma db push` and regenerate Prisma Client. Test with two Clerk accounts whose primary email is verified. New shops start as `DRAFT`; existing shops without a status keep their storefront access.
 
-| Biến môi trường phía server | Ý nghĩa |
+| Server environment variable | Meaning |
 | --- | --- |
-| `PLATFORM_ADMIN_USER_IDS` | Clerk user ID của người duyệt, phân tách bằng dấu phẩy |
-| `ADMIN_APP_URL` | URL gốc của Admin, dùng cho link trong mail |
-| `GMAIL_ADDRESS` | Địa chỉ gửi và hộp thư người vận hành nhận yêu cầu mới |
-| `GMAIL_APP_PASSWORD` | Mật khẩu ứng dụng dùng để gửi qua [Gmail SMTP](https://developers.google.com/workspace/gmail/imap/imap-smtp) |
+| `PLATFORM_ADMIN_USER_IDS` | Clerk user IDs of the approvers, separated by commas |
+| `ADMIN_APP_URL` | Base address of Admin, used for links in mail |
+| `GMAIL_ADDRESS` | Sender address, and the inbox where the operator receives new requests |
+| `GMAIL_APP_PASSWORD` | App password used to send through [Gmail SMTP](https://developers.google.com/workspace/gmail/imap/imap-smtp) |
 
-Kiểm tra một yêu cầu workspace và một yêu cầu shop, gồm trường hợp shop đầu tiên, workspace có sẵn và từ chối. Thử bấm duyệt hai lần đồng thời. Tạm dùng cấu hình mail lỗi trên staging để xác nhận yêu cầu vẫn được lưu và nút gửi lại hoạt động sau khi sửa cấu hình.
+Check one workspace request and one shop request, including a first shop, an existing workspace and a rejection. Try approving twice at the same time. Use a broken mail setting on staging for a while to confirm that the request is still saved and that resending works once the setting is fixed.
 
-### 3. Storefront chọn shop lúc chạy
+### 3. Storefront chooses the shop at runtime
 
-- [x] Tra slug ở server với một địa chỉ Admin/API dùng chung. Lấy trạng thái, banner và catalog của đúng shop. Chỉ phục vụ shop đã xuất bản qua đường dẫn slug.
-- [x] Chuyển client dữ liệu sang phía server. Giới hạn cache, điều hướng, trang sản phẩm và giỏ hàng theo shop. Sao chép giỏ cũ nếu xác định được shop nguồn.
-- [x] Đưa checkout trình duyệt qua endpoint cùng domain storefront. Định danh lại shop ở server trước khi chuyển tiếp.
-- [ ] Nghiệm thu hai shop hiện tại, một shop mới và thanh toán thử trên staging.
+- [x] Look up the slug on the server through one shared Admin/API address. Load the status, banner and catalog of that shop. Slug paths only serve published shops.
+- [x] Move data fetching to the server. Keep cache, navigation, product pages and carts within a shop. Copy an old cart when its shop is known.
+- [x] Send browser checkouts through an endpoint on the storefront's own domain. Identify the shop again on the server before forwarding.
+- [ ] Accept two existing shops, one new shop and test payments on staging.
 
-Nghiệm thu: Hai shop hiển thị catalog, banner và giỏ hàng riêng trên cùng deployment. Xuất bản shop thứ ba qua Admin mà không đổi cấu hình build.
+Acceptance: two shops show their own catalog, banner and cart on the same deployment. A third shop is published from Admin with no change to the build settings.
 
-Triển khai staging:
+Staging rollout:
 
-1. Áp dụng index `StorefrontConfig` trên MongoDB staging, tạo lại Prisma Client và triển khai Admin/API trước. Đặt `STOREFRONT_APP_URL` bằng origin HTTPS của storefront dùng chung. Giữ `FRONTEND_STORE_URL` cho checkout từ URL cũ.
-2. Triển khai storefront với `STOREFRONT_API_URL` trỏ đến `https://<admin>/api`. Có thể giữ nguyên `NEXT_PUBLIC_API_URL` và `DEFAULT_BILLBOARD_ID` cho các tuyến cũ hoặc đặt `STOREFRONT_LEGACY_API_URL` phía server. Xem [cấu hình storefront](https://github.com/koniz-dev/ecommerce-store#runtime-storefront-configuration).
-3. Trong **Store settings → Storefront**, đặt slug, chọn banner của shop và xuất bản. Slug cố định sau khi lưu để bảo toàn đường dẫn. Shop chưa có slug vẫn dùng URL/API hiện tại. URL `/s/<slug>` chỉ hoạt động sau khi xuất bản.
-4. Trên cùng trình duyệt, kiểm tra thêm hàng vào A rồi chuyển sang B, tải lại trang và quay về A. Giỏ dùng ID shop và chỉ chia sẻ giữa URL cũ và URL slug khi hai URL cùng origin và cùng shop. Thử tải một giỏ cũ có shop nguồn đã biết. Kiểm tra checkout theo slug quay lại `/s/<slug>/cart` và checkout cũ quay lại `/cart`.
+1. Apply the `StorefrontConfig` indexes to the staging MongoDB, regenerate Prisma Client and deploy the Admin/API first. Set `STOREFRONT_APP_URL` to the HTTPS origin of the shared storefront. Keep `FRONTEND_STORE_URL` for checkout from the old address.
+2. Deploy the storefront with `STOREFRONT_API_URL` pointing to `https://<admin>/api`. You can keep `NEXT_PUBLIC_API_URL` and `DEFAULT_BILLBOARD_ID` for the old routes, or set `STOREFRONT_LEGACY_API_URL` on the server. See the [storefront settings](https://github.com/koniz-dev/multi-shop-storefront#runtime-storefront-configuration).
+3. In **Online store**, set the slug, choose the shop's banner and publish. The slug is fixed once saved so that links keep working. Shops without a slug keep their current address and API. `/s/<slug>` only works after publishing.
+4. In one browser, add items to A, switch to B, reload and return to A. Carts use the shop ID and are only shared between the old address and the slug address when both have the same origin and shop. Load an old cart whose shop is known. Check that slug checkout returns to `/s/<slug>/cart` and old checkout returns to `/cart`.
 
-### 4. Checkout và thông tin tích hợp
+### 4. Checkout and integration credentials
 
-- [x] Tạo phiên Stripe bằng giá và tồn kho của đúng shop, giữ hàng có thời hạn và dùng URL quay về từ cấu hình. Xác minh chữ ký webhook, đối chiếu đơn và xử lý sự kiện lặp mà không thay đổi đơn hoặc tồn kho lần hai.
-- [x] Thêm `ApiGrant` cho shop, scope, thời hạn và trạng thái thu hồi, cùng `ApiCredential` cho mã nhận diện và hash của secret. Tách API tích hợp khỏi API quản trị.
-- [x] Cho Super Admin cấp quyền tích hợp theo shop. Super Admin và chủ shop có thể phát hành secret trong phiên đăng nhập. Secret chỉ hiện trong kết quả phát hành hoặc xoay vòng.
-- [x] Cho phép xoay vòng với thời gian chuyển tiếp tối đa 15 phút và thu hồi toàn bộ key của một quyền ngay lập tức. Ghi audit cho cấp, phát hành, xoay vòng và thu hồi.
-- [ ] Nghiệm thu Stripe test mode, retry, webhook lặp/hết hạn và vòng đời API key trên staging.
+- [x] Create Stripe sessions from the shop's own prices and stock, hold stock for a limited time and take the return address from settings. Verify webhook signatures, match orders and handle repeated events without changing the order or stock twice.
+- [x] Add `ApiGrant` for shop, scope, expiry and revocation, and `ApiCredential` for the identifier and hash of the secret. Keep the integration API apart from the admin API.
+- [x] Let Super Admin grant integration access per shop. Super Admin and the owner can issue secrets while signed in. A secret is shown only in the result of issuing or rotating it.
+- [x] Allow rotation with a changeover of up to 15 minutes, and revoke all keys of a grant at once. Audit granting, issuing, rotating and revoking.
+- [ ] Accept Stripe test mode, retries, repeated and expired webhooks and the API key lifecycle on staging.
 
-Nghiệm thu: Checkout shop A quay về đúng storefront A. Webhook gửi lại không ghi nhận thanh toán hai lần. Key của shop A chỉ gọi được endpoint đã cấp cho A và ngừng hoạt động ngay khi bị thu hồi.
+Acceptance: checkout in shop A returns to storefront A. A resent webhook does not record a payment twice. Shop A's key only works on the endpoints granted to A and stops as soon as it is revoked.
 
-Triển khai Admin/API trước storefront và áp dụng các index Prisma mới trên MongoDB replica set staging. Giữ `STRIPE_API_KEY`, `STRIPE_WEBHOOK_SECRET`, `STOREFRONT_APP_URL` và `FRONTEND_STORE_URL` đúng cho môi trường. Đăng ký bốn sự kiện trên `/api/webhook`: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` và `checkout.session.expired`. Flow trả về có session ID kiểm tra trạng thái đơn qua server. Stock được giữ trong phiên 35 phút, trả lại khi phiên hết hạn hoặc thanh toán thất bại. Bấm quay về từ Stripe vẫn cho phép mở lại phiên. Các phiên thanh toán đã mở trước đợt triển khai tiếp tục dùng webhook tương thích. Đơn cũ đã thanh toán nhưng thiếu hàng hiển thị `Inventory review`.
+Deploy the Admin/API before the storefront and apply the new Prisma indexes to the staging MongoDB replica set. Keep `STRIPE_API_KEY`, `STRIPE_WEBHOOK_SECRET`, `STOREFRONT_APP_URL` and `FRONTEND_STORE_URL` right for the environment. Register four events on `/api/webhook`: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`. Returns that carry a session ID check the order status through the server. Stock is held for the 35-minute session and given back when the session expires or the payment fails. After going back from Stripe, the buyer can open the session again. Payment sessions opened before the rollout keep using the compatible webhook. Old orders that were paid without enough stock show as needing a stock check.
 
-Trong **Super Admin → Shop và API key**, cấp một quyền có scope và ngày hết hạn. Chủ shop mở **Settings → Integration API keys** để nhận hoặc xoay vòng secret. Tra lịch sử theo shop trong Super Admin. Chia sẻ link trang Settings khi cần thông báo, và giữ secret trong cấu hình backend. Luồng này không gửi secret qua email.
+In **Super Admin → Shops**, create a grant with a scope and an expiry date. The owner opens **API integrations** to receive or rotate the secret. Look up the history per shop in Super Admin. Share the link to the page when you need to tell someone, and keep the secret in the backend's settings. This flow never emails secrets.
 
-| Endpoint tích hợp | Scope |
+| Integration endpoint | Scope |
 | --- | --- |
 | `GET /api/integrations/<storeId>/catalog?after=<cursor>` | `catalog:read` |
 | `POST /api/integrations/<storeId>/checkout` | `checkout:create` |
 
-Dùng `Authorization: Bearer <secret>`. Checkout nhận `items` gồm `variantId` và `quantity`, có thể gửi `storefrontSlug` để quay về storefront dùng chung. Client tích hợp tạo `Idempotency-Key` bằng UUID v4 ngẫu nhiên và dùng lại key cho lần thử lại của cùng một giỏ.
+Send `Authorization: Bearer <secret>`. Checkout takes `items` with `variantId` and `quantity`, and an optional `storefrontSlug` to return to the shared storefront. The client creates an `Idempotency-Key` from a random UUID v4 and reuses it when retrying the same cart.
 
-### 5. Chuyển shop hiện tại và chạy pilot
+### 5. Move existing shops and run the pilot
 
-- [x] Chuẩn bị CLI backfill có dry run, manifest cho từng shop và lệnh kiểm tra. Chuẩn bị công tắc tuyến slug theo shop và đường quay về cho phiên Stripe đang mở. Xem [runbook pilot staging](docs/staging-shop-pilot.md).
-- [ ] Sao lưu và chạy thử backfill trên staging. Khôi phục chủ workspace từ `Store.userId`, gán workspace, slug và banner theo từng shop. Backfill chạy lại an toàn, giữ nguyên `storeId`, sản phẩm và đơn hàng.
-- [ ] Deploy Admin/API tương thích trước. Deploy storefront theo slug sau và chuyển từng shop qua cấu hình rollout. Duy trì tuyến cũ trong thời gian chuyển đổi với phạm vi rõ ràng, không tạo đường vòng qua các kiểm tra quyền mới.
-- [ ] Kiểm tra một shop cũ và một shop mới xuyên suốt. Theo dõi lỗi gửi mail, cấp quyền, storefront, checkout và webhook. Đối chiếu đơn hàng đã tạo trước và sau khi chuyển.
-- [ ] Thử rollback riêng một shop pilot về tuyến cũ mà vẫn giữ dữ liệu và tiếp nhận webhook cho các phiên checkout đã mở. Khi pilot ổn định, gỡ cấu hình URL tĩnh và tuyến cũ theo đợt.
+- [x] Prepare the backfill CLI with a dry run, a manifest per shop and a verify command. Prepare a per-shop switch for the slug route and a way back for open Stripe sessions. See the [staging pilot runbook](docs/staging-shop-pilot.md).
+- [ ] Back up and rehearse the backfill on staging. Restore the workspace owner from `Store.userId` and assign the workspace, slug and banner shop by shop. The backfill can be repeated safely and keeps `storeId`, products and orders.
+- [ ] Deploy the compatible Admin/API first. Then deploy the slug storefront and switch each shop through its rollout setting. Keep the old route during the changeover with a clear scope and no way around the new access checks.
+- [ ] Check one old shop and one new shop end to end. Watch for errors in mail, access, storefront, checkout and webhooks. Compare the orders made before and after the switch.
+- [ ] Rehearse rolling back one pilot shop to its old route while keeping its data and accepting webhooks for open checkouts. Once the pilot is stable, remove the static address settings and old routes in batches.
 
-Nghiệm thu: Người vận hành nhận email, duyệt và cấp key được. Khách xuất bản shop trên storefront đang chạy. Shop cũ vẫn giữ lịch sử và hoàn thành checkout sau khi chuyển.
+Acceptance: the operator receives mail, approves and issues keys. A customer publishes a shop on the running storefront. The old shop keeps its history and completes checkouts after the switch.
 
-## Tổ chức repo
+## Repo layout
 
-**Quyết định cho MVP: giữ hai repo.** `ecommerce-admin` giữ Admin/API, schema và roadmap. `ecommerce-store` giữ storefront. Mỗi ứng dụng có pipeline và deployment riêng. Để phối hợp, thay đổi giao diện API theo trình tự backend hỗ trợ tương thích trước, storefront chuyển sang giao diện mới sau, rồi mới gỡ tuyến cũ. Gắn PR hai repo với cùng mốc roadmap và chạy kiểm tra tích hợp trên staging.
+**Decision: keep two repos, joined by a parent repo.** `multi-shop-admin` holds the Admin/API, schema and roadmap. `multi-shop-storefront` holds the storefront. [multi-shop-platform](https://github.com/koniz-dev/multi-shop-platform) includes both as submodules and records which versions belong together. Each app has its own pipeline and deployment. API changes go in this order: the backend supports the new shape alongside the old one, the storefront switches, and the old route is removed. Link the pull requests of both repos to the same milestone and run the integration tests on staging.
 
-Đánh giá **monorepo** sau mốc 3. Việc gộp đáng làm khi thay đổi hợp đồng API thường xuyên cần sửa cả hai repo, cần chia sẻ schema hoặc kiểu dữ liệu để phát hiện sai khác lúc build, hoặc kiểm tra tích hợp hai app đang tạo ma sát rõ ràng. Kiến trúc đa shop và việc xuất bản shop mới không phụ thuộc vào quyết định gộp.
+Consider a **monorepo** later. Merging is worth it when API contract changes often touch both repos, when a shared schema or types are needed to catch differences at build time, or when testing the two apps together becomes clearly awkward. The multi-shop architecture and publishing new shops do not depend on that decision.
 
-Nếu chọn gộp, hai app hiện dùng npm và cùng phiên bản Next.js/React khai báo, nên có thể bắt đầu bằng npm workspaces. Giữ nguyên hai deployment, hai bộ biến môi trường và cấu hình build theo app. Package dùng chung chỉ chứa hợp đồng API và kiểu dữ liệu client.
+Both apps use npm and declare the same Next.js and React versions, so a merge could start with npm workspaces. Keep the two deployments, two sets of environment variables and per-app build settings. The shared package would hold only the API contract and client data types.
 
 ```text
 apps/admin
@@ -133,10 +133,10 @@ apps/storefront
 packages/api-contract
 ```
 
-Tách việc gộp thành một đợt riêng. Giữ lịch sử Git của hai repo, kiểm tra build và preview cho cả hai ứng dụng, rồi chuyển pipeline sau khi hành vi tương đương. Tránh gộp cùng đợt chuyển dữ liệu tenant.
+Do the merge as a separate piece of work. Keep the Git history of both repos, check the build and preview of both apps, and switch pipelines once they behave the same. Do not combine it with moving tenant data.
 
-## Quyết định còn mở
+## Open decisions
 
-- [ ] **Tài khoản nhận tiền.** Pilot có thể dùng luồng Stripe hiện tại cho shop do nền tảng vận hành. Nếu từng chủ shop tự nhận tiền, chọn cấu hình [Stripe Connect](https://docs.stripe.com/connect/charges) và hoàn tất onboarding tài khoản nhận tiền trước khi bật thanh toán thật cho họ.
-- [ ] **Email vận hành.** Điền tài khoản Gmail, kiểm tra hai loại email và cách theo dõi lỗi gửi trước khi nghiệm thu mốc 2.
-- [ ] **Mở rộng sau pilot.** Đánh giá domain riêng, quyền nhân viên chi tiết và API ghi dữ liệu cho bên thứ ba theo nhu cầu thực tế.
+- [ ] **Who receives the money.** The pilot can use the current Stripe flow for shops run by the platform. If each owner is to be paid directly, choose a [Stripe Connect](https://docs.stripe.com/connect/charges) setup and finish onboarding their payout accounts before turning on real payments for them.
+- [ ] **Operational email.** Fill in the Gmail account and check both kinds of email and how delivery errors are followed up before accepting milestone 2.
+- [ ] **After the pilot.** Consider custom domains, detailed staff permissions and a write API for third parties, based on real demand.

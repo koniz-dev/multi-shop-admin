@@ -1,37 +1,40 @@
-# Kiểm tra tự động cho Admin và Storefront
+# Browser tests for Admin and Storefront
 
-Bộ kiểm tra mở Chrome và dùng cả hai ứng dụng như người thật: mua hàng bằng Stripe Sandbox, giao hàng, hoàn tiền, tìm kiếm, mã giảm giá và mọi trang bằng hai ngôn ngữ. Dữ liệu nằm trong một MongoDB tạm trên máy, bị xóa khi chạy xong. Database trong `.env` không bị đụng tới và không có email nào được gửi.
+The tests open Chrome and use both apps the way people do: buying with the Stripe Sandbox, delivering, refunding, searching, using discount codes and visiting every page in both languages. The data lives in a temporary local MongoDB that is deleted afterwards. The database in `.env` is never touched and no email is sent.
 
-## Cần có
+Most tests read the Vietnamese interface, so the labels in the test files are Vietnamese.
 
-- Hai repo `ecommerce-admin` và `ecommerce-store` nằm cạnh nhau, Google Chrome và Node.js 22.
-- `ecommerce-admin/.env` có key test của Clerk và Stripe. Bộ kiểm tra dừng ngay nếu gặp key thật.
-- Stripe CLI đã `stripe login` vào Sandbox.
+## What you need
 
-Lần chạy đầu tải MongoDB (khoảng 600 MB) và tạo hai tài khoản thử `e2e-…+clerk_test@example.com` trong Clerk Development.
+- The `multi-shop-admin` and `multi-shop-storefront` repos next to each other, Google Chrome and Node.js 22. Set `STORE_DIR` if the storefront is somewhere else.
+- Clerk and Stripe test keys in Admin's `.env`. The tests stop at once if they find a live key.
+- The Stripe CLI, signed in to the Sandbox with `stripe login`.
 
-## Chạy
+The first run downloads MongoDB (about 600 MB) and creates test accounts, such as `e2e-…+clerk_test@example.com`, in Clerk Development.
+
+## Run
 
 ```powershell
-npm run build                              # trong từng repo, sau mỗi lần sửa code
-npm --prefix e2e install                   # chỉ lần đầu
-npm run test:e2e                           # tất cả
-npm run test:e2e -- tests/purchase.spec.mjs  # một file
-npm --prefix e2e run report                # xem kết quả, ảnh và từng bước của ca lỗi
+npm run build                              # in each repo, after every code change
+npm --prefix e2e install                   # first time only
+npm run test:e2e                           # everything
+npm run test:e2e -- tests/purchase.spec.mjs  # one file
+npm --prefix e2e run report                # results, pictures and each step of a failed test
 ```
 
-- `WORKERS=2` chạy hai trình duyệt cùng lúc. Chỉ dùng khi máy còn trống trên 3 GB RAM.
-- `UPLOAD=1` thử thêm việc tải ảnh. Mỗi lần chạy để lại một ảnh trong Cloudinary.
+- `WORKERS=2` runs two browsers at once. Only use it with more than 3 GB of free memory.
+- `UPLOAD=1` also tests photo uploads. Each run leaves one picture in Cloudinary.
 
-## Các file
+## Files
 
-| File | Nội dung |
+| File | Contents |
 |---|---|
-| `lib/seed.mjs`, `lib/catalog.mjs` | Shop mẫu Nhà Mây, đơn hàng một năm, mã giảm giá và một shop 60 sản phẩm |
-| `uat/*.uat.mjs`, `uat.config.mjs` | Chụp bằng chứng và viết `docs/uat`. Chạy `npm run uat`; mỗi lần để lại hai ảnh trong Cloudinary |
-| `tests/purchase.spec.mjs` | Mua, giao hàng và hoàn tiền |
-| `tests/checkout-rules.spec.mjs` | Giữ hàng, mã giảm giá và phiên thanh toán hết hạn |
-| `tests/admin-*.spec.mjs` | Các thao tác trong Admin |
-| `tests/storefront.spec.mjs` | Tìm kiếm, bộ lọc, phân trang và giỏ hàng |
-| `tests/speed.spec.mjs` | Tốc độ tải trên điện thoại tầm trung với mạng 4G chậm |
-| `tests/pages.spec.mjs` | Mọi trang: bố cục, chữ, lỗi trình duyệt và khả năng tiếp cận. Ảnh nằm ở `results/pages` |
+| `lib/seed.mjs`, `lib/catalog.mjs` | A sample shop with a year of orders and discount codes, and a shop with 60 products |
+| `uat/*.uat.mjs`, `uat.config.mjs` | Take the evidence and write `docs/uat`. Run `npm run uat`. Each run leaves two pictures in Cloudinary |
+| `uat/pictures.mjs`, `pictures.config.mjs` | Take the README pictures of the English sample shop. Run `npm run pictures` |
+| `tests/purchase.spec.mjs` | Buying, delivering and refunding |
+| `tests/checkout-rules.spec.mjs` | Held stock, discount codes and expired payment sessions |
+| `tests/admin-*.spec.mjs` | Tasks in Admin |
+| `tests/storefront.spec.mjs` | Search, filters, pages and the cart |
+| `tests/speed.spec.mjs` | Loading speed on a mid-range phone with slow 4G |
+| `tests/pages.spec.mjs` | Every page: layout, text, browser errors and accessibility. Pictures are saved in `results/pages` |

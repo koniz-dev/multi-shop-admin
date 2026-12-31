@@ -1,61 +1,60 @@
-# Pilot shop trên staging
+# Shop pilot on staging
 
-Phạm vi gồm một shop cũ có storefront đang chạy và một shop mới đi theo luồng duyệt. Rollout và rollback chuyển tuyến từng shop. Hai tuyến dùng cùng `storeId`, catalog, đơn hàng và webhook.
+The pilot covers one old shop whose storefront is already running and one new shop that goes through approval. Rollout and rollback switch the route of one shop at a time. Both routes use the same `storeId`, catalog, orders and webhook.
 
-## Chuẩn bị
+## Prepare
 
-1. Chọn một MongoDB replica set staging riêng. Chụp snapshot hoặc sao lưu DB, ghi mã bản sao lưu và kiểm tra có thể phục hồi vào một DB staging riêng. Lưu lại URL webhook, mã deployment Admin/API và storefront cũ.
-2. Kiểm tra tài khoản Clerk staging tương ứng với từng `Store.userId`. Nếu chọn workspace đã có, tài khoản này phải đang là `OWNER`. Không gán quyền dựa trên email hoặc tên hiển thị.
-3. Xác minh từng URL legacy đang mở đúng shop. Giữ deployment legacy trỏ về `/api/<storeId>` của shop đó. Giữ cả URL thanh toán cũ và webhook đang phục vụ các phiên chưa đóng.
-4. Xác nhận staging dùng Stripe test mode, webhook theo [mốc 4](../ROADMAP.md#4-checkout-và-thông-tin-tích-hợp), Clerk staging và cấu hình email thử nghiệm. Áp dụng schema/index MongoDB mới trên bản staging và tạo lại Prisma Client. Nếu Prisma báo có nguy cơ mất dữ liệu, dừng và kiểm tra báo cáo trước khi tiếp tục.
-5. Triển khai Admin/API rồi storefront có hỗ trợ `pilotRoute`. Đặt `STOREFRONT_APP_URL` trên Admin và `STOREFRONT_API_URL` trên storefront. Kiểm tra cả hai ứng dụng trước khi ghi cấu hình pilot.
+1. Choose a separate staging MongoDB replica set. Take a snapshot or back up the database, write down the backup ID and check that it can be restored into another staging database. Save the webhook URL and the current Admin/API and storefront deployment IDs.
+2. Check the staging Clerk account behind each `Store.userId`. If you choose an existing workspace, this account must already be its `OWNER`. Never grant access based on an email or display name.
+3. Verify that each legacy address opens the right shop. Keep the legacy deployment pointing to that shop's `/api/<storeId>`. Keep the old payment addresses and the webhook that serve sessions that are still open.
+4. Confirm that staging uses Stripe test mode, the webhook from [milestone 4](../ROADMAP.md#4-checkout-and-integration-credentials), staging Clerk and a test email setup. Apply the new MongoDB schema and indexes to staging and regenerate Prisma Client. If Prisma warns about data loss, stop and check its report before going on.
+5. Deploy the Admin/API, then the storefront that supports `pilotRoute`. Set `STOREFRONT_APP_URL` on Admin and `STOREFRONT_API_URL` on the storefront. Check both apps before writing the pilot settings.
 
-## Cấu hình hai ứng dụng
+## Configure both apps
 
-Tạo môi trường staging riêng cho từng repo. Trên Vercel có thể dùng Preview giới hạn theo nhánh staging và gắn các origin ổn định. Đặt biến trong đúng môi trường rồi deploy lại để deployment nhận giá trị mới. Giữ secret trong phần cấu hình môi trường hoặc secret manager. [Vercel Environment Variables](https://vercel.com/docs/environment-variables)
+Create a separate staging environment for each repo. On Vercel you can use Preview limited to a staging branch, with stable origins. Set the variables in the right environment and deploy again so that the deployment picks them up. Keep secrets in the environment settings or a secret manager. [Vercel Environment Variables](https://vercel.com/docs/environment-variables)
 
-Dùng Node 22 cho cả hai app trong đợt nghiệm thu. Chạy `npm ci` từ lockfile đã commit, rồi chạy `npm run build` với cấu hình staging tương ứng. Khi đổi phiên bản Next.js, dùng thư mục build sạch để tránh lấy kiểu cũ từ cache `.next/dev`. Dừng nếu bước cài hoặc build lỗi. Chạy thành công trên máy phát triển chỉ xác nhận cài đặt và biên dịch. Nghiệm thu staging cần xác nhận riêng với cấu hình và dịch vụ staging.
+Use Node 22 for both apps during acceptance. Run `npm ci` from the committed lockfile, then `npm run build` with the staging settings. When you change the Next.js version, build in a clean folder so that old types in `.next/dev` are not reused. Stop if installing or building fails. A successful run on a development machine only proves that the app installs and compiles. Staging acceptance has to be confirmed separately with staging settings and services.
 
 ### Admin/API
 
-| Biến | Giá trị staging |
+| Variable | Staging value |
 | --- | --- |
-| `DATABASE_URL` | MongoDB replica set staging, có tên DB trong URI |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Cùng một instance Clerk staging. Tạo tài khoản chủ shop và Super Admin trên instance này |
-| `NEXT_PUBLIC_CLERK_SIGN_IN_URL`, `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | `/sign-in` và `/sign-up` nếu dùng các trang tích hợp của repo |
-| `PLATFORM_ADMIN_USER_IDS` | Clerk user ID staging của người duyệt, phân tách bằng dấu phẩy |
-| `ADMIN_APP_URL` | Origin HTTPS của Admin staging, dùng trong link email |
-| `STOREFRONT_APP_URL` | Origin HTTPS của storefront staging dùng chung, không kèm `/s/<slug>` |
-| `FRONTEND_STORE_URL` | URL cũ mặc định cho các shop chưa có cấu hình pilot. Shop pilot dùng `legacyUrl` trong manifest |
-| `STRIPE_API_KEY`, `STRIPE_WEBHOOK_SECRET` | API key test và signing secret của webhook staging |
-| `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | Địa chỉ Gmail dùng để gửi và nhận yêu cầu thử, cùng mật khẩu ứng dụng của tài khoản đó |
-| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET` | Nếu thử upload ảnh, dùng cloud staging và tên preset upload của cloud đó |
+| `DATABASE_URL` | Staging MongoDB replica set, with the database name in the URI |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | From the same staging Clerk instance. Create the owner and Super Admin accounts there |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_URL`, `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | `/sign-in` and `/sign-up` when using the repo's own pages |
+| `PLATFORM_ADMIN_USER_IDS` | Staging Clerk user IDs of the approvers, separated by commas |
+| `ADMIN_APP_URL` | HTTPS origin of the staging Admin, used in email links |
+| `STOREFRONT_APP_URL` | HTTPS origin of the shared staging storefront, without `/s/<slug>` |
+| `FRONTEND_STORE_URL` | Default old address for shops without pilot settings. Pilot shops use `legacyUrl` from the manifest |
+| `STRIPE_API_KEY`, `STRIPE_WEBHOOK_SECRET` | Test API key and the signing secret of the staging webhook |
+| `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | Gmail address that sends and receives test requests, and that account's app password |
+| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET` | To test photo uploads, a staging cloud and the name of its upload preset |
 
-Đối chiếu các biến Clerk với [tài liệu Clerk](https://clerk.com/docs/guides/development/clerk-environment-variables). Trên Stripe test mode, đăng ký `https://<admin-staging>/api/webhook` cho bốn sự kiện `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` và `checkout.session.expired`. Kiểm tra việc gửi từ Stripe tới endpoint vượt qua lớp bảo vệ deployment và có phản hồi 2xx cho sự kiện hợp lệ. [Stripe Webhooks](https://docs.stripe.com/webhooks)
+Compare the Clerk variables with the [Clerk documentation](https://clerk.com/docs/guides/development/clerk-environment-variables). In Stripe test mode, register `https://<admin-staging>/api/webhook` for the four events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`. Check that Stripe's requests get past deployment protection and that valid events receive a 2xx answer. [Stripe Webhooks](https://docs.stripe.com/webhooks)
 
-Sau khi có snapshot, chạy `npx prisma db push` trong repo Admin với `DATABASE_URL` trỏ tới đúng DB staging, rồi chạy `npx prisma generate`. Trước khi deploy storefront, thử đăng nhập bằng Clerk và kiểm tra Super Admin vào được `/platform` còn tài khoản thường bị từ chối.
+After taking a snapshot, run `npx prisma db push` in the Admin repo with `DATABASE_URL` pointing to the right staging database, then `npx prisma generate`. Before deploying the storefront, sign in with Clerk and check that Super Admin can open `/platform` while an ordinary account is refused.
 
-### Storefront dùng chung và deployment legacy
+### Shared storefront and legacy deployment
 
-| Deployment | Biến | Giá trị staging |
+| Deployment | Variable | Staging value |
 | --- | --- | --- |
-| Dùng chung | `STOREFRONT_API_URL` | `https://<admin-staging>/api`, không kèm store ID |
-| Phục vụ tuyến cũ | `STOREFRONT_LEGACY_API_URL` | `https://<admin-staging>/api/<storeId-pilot>` nếu chạy bản storefront mới. Deployment cũ có thể giữ `NEXT_PUBLIC_API_URL` với cùng URL |
-| Phục vụ tuyến cũ | `DEFAULT_BILLBOARD_ID` | Banner legacy của đúng shop, nếu có |
-| Phục vụ tuyến cũ | `LEGACY_CART_STORE_ID` | Chỉ cấu hình khi biết chính xác shop nguồn của giỏ cũ trên cùng origin |
+| Shared | `STOREFRONT_API_URL` | `https://<admin-staging>/api`, without a store ID |
+| Serves the old route | `STOREFRONT_LEGACY_API_URL` | `https://<admin-staging>/api/<pilot-storeId>` when running the new storefront. An old deployment can keep `NEXT_PUBLIC_API_URL` with the same address |
+| Serves the old route | `DEFAULT_BILLBOARD_ID` | The shop's legacy banner, if it has one |
+| Serves the old route | `LEGACY_CART_STORE_ID` | Only when you know exactly which shop the old carts on that origin came from |
 
-Nếu staging dùng hai origin cho storefront dùng chung và storefront legacy, kiểm tra cả hai có thể gọi API staging. Origin legacy phải mở đúng catalog của shop pilot tại `/`. Storefront dùng chung có thể chỉ phục vụ `/s/<slug>` nếu không đặt cấu hình legacy. Khi kiểm tra banner, dùng ảnh thử hợp lệ mà storefront staging tải được.
+If staging uses two origins for the shared and legacy storefronts, check that both can call the staging API. The legacy origin must open the pilot shop's catalog at `/`. The shared storefront can serve only `/s/<slug>` when no legacy settings are present. To check the banner, use a valid test picture that the staging storefront can load.
 
-## Manifest và dry run
+## Manifest and dry run
 
-Sao chép [manifest mẫu](pilot-staging.example.json) ra ngoài repo dưới tên `pilot-staging.json`. Thay giá trị mẫu bằng dữ liệu staging trước khi chạy. `legacyUrl` là origin của storefront cũ (HTTPS, hoặc HTTP localhost khi chạy cục bộ). Mỗi origin legacy chỉ được trỏ tới một shop trong manifest.
+Copy the [sample manifest](pilot-staging.example.json) out of the repo as `pilot-staging.json`. Replace the sample values with staging data before running anything. `legacyUrl` is the origin of the old storefront (HTTPS, or HTTP on localhost). Each legacy origin may point to only one shop in the manifest.
 
-- Lấy `storeId` từ URL `/<storeId>/settings` của shop cũ trên Admin staging.
-- Trong DB staging, tìm bản ghi `Store` theo `_id = storeId`, lấy `userId` làm `ownerId` và đối chiếu với user trên Clerk staging. Tìm `StorefrontConfig` theo `storeId` để lấy slug/banner đã lưu. Nếu cần dùng banner legacy, đối chiếu `DEFAULT_BILLBOARD_ID` với bản ghi `Billboard` thuộc shop. Khi dùng DB sao chép, nếu ID chỉ tồn tại trong Clerk production thì dừng và chuẩn bị dữ liệu thử có chủ tương ứng trên staging.
-
-- `ownerId` phải khớp `Store.userId`. `workspaceName` tạo hoặc dùng lại workspace dành cho chủ legacy đó. Nếu cần gắn vào một workspace đã tồn tại, dùng `workspaceId` thay cho `workspaceName`. Shop đã có workspace giữ nguyên liên kết nếu chủ trong manifest vẫn có quyền trên workspace đó.
-- `billboardId` là banner của chính shop. Dùng `null` khi không cấu hình banner. Nếu shop đã có slug hoặc banner, manifest phải ghi đúng các giá trị hiện có. Tuyến slug đã xuất bản được giữ nguyên khi nhận vào pilot.
-- Đặt `PILOT_DATABASE_URL` từ secret staging trong môi trường lệnh. CLI chỉ đọc biến này. `--target` là chính xác phần `host[:port]/db` hoặc danh sách seed kèm `/db`, không chứa thông tin đăng nhập. Các lệnh phía dưới dùng PowerShell 7.
+- Take `storeId` from the old shop's `/<storeId>/settings` address on the staging Admin.
+- In the staging database, find the `Store` record with `_id = storeId`, use its `userId` as `ownerId` and compare it with the user in staging Clerk. Find `StorefrontConfig` by `storeId` to get the saved slug and banner. To use the legacy banner, compare `DEFAULT_BILLBOARD_ID` with the shop's `Billboard` record. When working on a copied database, stop if the ID exists only in production Clerk, and prepare test data with a matching staging owner.
+- `ownerId` must match `Store.userId`. `workspaceName` creates or reuses a workspace for that legacy owner. To join an existing workspace, use `workspaceId` instead. A shop that already has a workspace keeps it as long as the manifest's owner has access to it.
+- `billboardId` is one of the shop's own banners. Use `null` for no banner. If the shop already has a slug or banner, the manifest must state the current values. A published slug route stays as it is when the shop joins the pilot.
+- Set `PILOT_DATABASE_URL` from the staging secret in the command's environment. The CLI reads only this variable. `--target` is the exact `host[:port]/db` part, or the seed list followed by `/db`, without credentials. The commands below use PowerShell 7.
 
 ```powershell
 $env:PILOT_DATABASE_URL = Read-Host 'MongoDB staging URI' -MaskInput
@@ -64,16 +63,16 @@ $pilotShop = '64b000000000000000000001'
 npm run pilot:shops -- backfill @pilotArgs --shop $pilotShop
 ```
 
-Lưu báo cáo preflight. Kiểm tra `storeId`, workspace đích, tuyến và số lượng sản phẩm, đơn hàng, danh mục, banner. So sánh trong khoảng không có thao tác ghi thử trên shop nếu cần đối chiếu số lượng chính xác. Trước khi áp dụng, ghi lại ID một vài sản phẩm, biến thể, đơn cũ và trạng thái đơn để đối chiếu sau pilot.
+Save the preflight report. Check the `storeId`, target workspace, route and the number of products, orders, categories and banners. For an exact comparison, count while nobody is writing test data to the shop. Before applying, write down the IDs of a few products, variants and old orders, with the order states, to compare after the pilot.
 
 ```powershell
 npm run pilot:shops -- backfill @pilotArgs --shop $pilotShop --apply --backup-ref 'replace-with-staging-snapshot-id'
 npm run pilot:shops -- verify @pilotArgs --shop $pilotShop
 ```
 
-Backfill chỉ tạo workspace, membership và cấu hình storefront khi cần, rồi gắn `workspaceId` vào bản ghi shop. CLI giữ nguyên `storeId` và các bản ghi catalog, biến thể, đơn hàng, thanh toán. Các shop được xử lý lần lượt trong giao dịch riêng. Nếu một shop lỗi, xem log `applied` để biết shop đã ghi trước đó, sửa manifest hoặc dữ liệu staging và chạy lại dry run. Chạy lại với cùng manifest không tạo trùng workspace, slug hay shop.
+The backfill creates a workspace, membership and storefront settings only when needed, then writes `workspaceId` to the shop record. The CLI leaves `storeId` and the catalog, variant, order and payment records unchanged. Shops are handled one after another in separate transactions. If one fails, look for `applied` in the log to see which shops were already written, fix the manifest or the staging data and repeat the dry run. Running the same manifest again does not duplicate workspaces, slugs or shops.
 
-## Bật pilot
+## Start the pilot
 
 ```powershell
 npm run pilot:shops -- rollout @pilotArgs --shop $pilotShop
@@ -81,34 +80,34 @@ npm run pilot:shops -- rollout @pilotArgs --shop $pilotShop --apply
 npm run pilot:shops -- verify @pilotArgs --shop $pilotShop
 ```
 
-1. Với shop cũ, đăng nhập bằng chủ shop trước và sau backfill. So khớp shop, dữ liệu mẫu và số lượng đã lưu. Một tài khoản khác không được quản trị shop đó. Kiểm tra catalog, banner, giỏ và checkout thử ở cả URL legacy và `/s/<slug>`.
-2. Với shop mới, gửi yêu cầu, nhận email, duyệt và xuất bản. Thử cấp và thu hồi key đúng shop. Xác nhận checkout thử đi về đúng giỏ. Gửi lại webhook test để kiểm tra số lượng tồn kho chỉ đổi một lần.
-3. Ghi lại `storeId`, slug, mã đơn, mã phiên Stripe test và thời điểm từng ca. Theo dõi lỗi gửi mail, lỗi duyệt/cấp key, lỗi lookup slug, checkout 4xx/5xx và lỗi webhook. Tạm dừng nếu thấy lệch quyền, lệch dữ liệu, thanh toán về sai shop hoặc lỗi webhook chưa xử lý.
+1. For the old shop, sign in as its owner before and after the backfill. Compare the shop, the sample data and the saved counts. A different account must not be able to manage it. Check the catalog, banner, cart and a test checkout at both the legacy address and `/s/<slug>`.
+2. For the new shop, send a request, receive the email, approve and publish. Issue and revoke a key for that shop. Confirm that a test checkout returns to the right cart. Resend a test webhook to check that stock changes only once.
+3. Write down the `storeId`, slug, order ID, Stripe test session ID and time of each case. Watch for errors in mail, approval and keys, slug lookups, checkout 4xx/5xx and webhooks. Pause if access or data does not match, a payment goes to the wrong shop, or a webhook error is unresolved.
 
-## Rollback một shop
+## Roll back one shop
 
-1. Tạo một phiên Stripe test trên URL slug và để phiên mở. Giữ Admin/API, webhook Stripe và deployment storefront hỗ trợ callback của bản pilot.
-2. Đổi tuyến của đúng shop.
+1. Create a Stripe test session on the slug address and leave it open. Keep the Admin/API, the Stripe webhook and the storefront deployment that supports the pilot's callback.
+2. Switch the route of that shop.
 
 ```powershell
 npm run pilot:shops -- rollback @pilotArgs --shop $pilotShop
 npm run pilot:shops -- rollback @pilotArgs --shop $pilotShop --apply
 ```
 
-3. Kiểm tra trang chủ, danh mục, sản phẩm và giỏ theo slug chuyển về đúng legacy origin; POST checkout mới theo slug bị chặn. Checkout từ legacy vẫn dùng cùng shop và quay về giỏ legacy.
-4. Hoàn tất phiên Stripe đang mở trước rollback. `/s/<slug>/cart` vẫn tiếp nhận URL trả về của Stripe và đọc trạng thái của đúng shop. Webhook vẫn xử lý và cập nhật đơn/tồn kho đúng một lần. Kiểm tra một shop khác để chắc rằng tuyến của nó không đổi. Ghi lại trạng thái sau rollback và kết quả của các đơn mẫu.
-5. Khi ổn định, chạy lại `rollout` để bật slug. Giữ đường legacy và callback cho đến khi kết thúc pilot và đối chiếu xong phiên đang mở. Nếu hai URL khác origin, giỏ local storage của chúng vẫn riêng theo origin. Khách tiếp tục ở URL legacy sẽ thấy giỏ đã lưu trên origin legacy.
+3. Check that the home, category, product and cart pages under the slug redirect to the legacy origin, and that a new checkout POST by slug is blocked. Checkout from the legacy address still uses the same shop and returns to the legacy cart.
+4. Complete the Stripe session that was open before the rollback. `/s/<slug>/cart` still accepts Stripe's return address and reads the status of the right shop. The webhook still updates the order and stock exactly once. Check another shop to make sure its route did not change. Write down the state after the rollback and the result of the sample orders.
+5. When things are stable, run `rollout` again to turn the slug back on. Keep the legacy address and the callback until the pilot has ended and open sessions are settled. If the two addresses have different origins, their local storage carts stay separate. Customers who continue at the legacy address see the cart saved on that origin.
 
-Rollback tuyến giữ workspace, slug, banner và dữ liệu. Khôi phục snapshot là quy trình riêng nếu có sự cố dữ liệu. Phục hồi thử vào DB tách biệt trước và đối chiếu đơn, tồn kho cùng sự kiện Stripe phát sinh sau snapshot.
+Rolling back a route keeps the workspace, slug, banner and data. Restoring a snapshot is a separate procedure for a data incident. Rehearse the restore in an isolated database first, and compare the orders, stock and Stripe events that came after the snapshot.
 
-## Bằng chứng nghiệm thu
+## Acceptance evidence
 
-| Bước | Kết quả cần xác nhận |
+| Step | What to confirm |
 | --- | --- |
-| Dry run | Đúng DB staging và đúng shop, log có `apply: false`, không có dòng `applied` |
-| Backfill và chạy lại | `storeId` và dữ liệu mẫu giữ nguyên, cùng workspace và membership, tuyến `LEGACY` nếu slug chưa từng được xuất bản |
-| Rollout | Tuyến `SLUG`, checkout mới quay về slug, checkout legacy vẫn phục vụ đúng shop |
-| Rollback | Tuyến `LEGACY`, trình duyệt về đúng origin, checkout slug mới trả 409, phiên Stripe đã mở xác nhận được qua slug |
-| Bật lại slug | Tuyến `SLUG` hoạt động lại, shop đối chứng và các đơn đã tạo không đổi |
+| Dry run | Right staging database and shop, `apply: false` in the log, no `applied` line |
+| Backfill and repeat | `storeId` and sample data unchanged, same workspace and membership, route `LEGACY` if the slug was never published |
+| Rollout | Route `SLUG`, new checkouts return to the slug, legacy checkout still serves the right shop |
+| Rollback | Route `LEGACY`, the browser goes to the right origin, new slug checkouts answer 409, the open Stripe session is confirmed through the slug |
+| Slug turned back on | Route `SLUG` works again, the control shop and existing orders are unchanged |
 
-Chỉ đánh dấu nghiệm thu trong ROADMAP sau khi có kết quả thực trên staging. Giữ báo cáo, mã phiên test và mã đơn trong chỗ lưu nội bộ, không đính kèm secret. Sau khi làm xong, xóa biến `PILOT_DATABASE_URL` khỏi phiên PowerShell bằng `Remove-Item Env:PILOT_DATABASE_URL`.
+Tick acceptance items in the ROADMAP only after real results on staging. Keep reports, test session IDs and order IDs in internal storage, without secrets. When finished, remove `PILOT_DATABASE_URL` from the PowerShell session with `Remove-Item Env:PILOT_DATABASE_URL`.
