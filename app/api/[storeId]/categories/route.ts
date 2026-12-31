@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { conflictResponse } from '@/lib/prisma-errors';
 import { auth } from '@clerk/nextjs/server';
 
 import { findManagedStore } from '@/lib/store-access';
@@ -51,6 +52,8 @@ export async function POST(req: Request, props: { params: Promise<{ storeId: str
 
     return NextResponse.json(category);
   } catch (error) {
+    const conflict = conflictResponse(error);
+    if (conflict) return conflict;
     console.log('[CATEGORIES_POST]', error);
     return new NextResponse('Internal error', { status: 500 });
   }
@@ -71,9 +74,27 @@ export async function GET(req: Request, props: { params: Promise<{ storeId: stri
       where: {
         storeId: params.storeId,
       },
+      include: {
+        products: {
+          where: { status: 'active', variants: { some: { status: 'active', images: { some: {} } } } },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: {
+            variants: {
+              where: { status: 'active', images: { some: {} } },
+              orderBy: { id: 'asc' },
+              take: 1,
+              select: { images: { orderBy: { id: 'asc' }, take: 1, select: { url: true } } },
+            },
+          },
+        },
+      },
     });
 
-    return NextResponse.json(categories);
+    // A category has no picture of its own, so it borrows one from its newest product.
+    return NextResponse.json(categories.map(({ products, ...category }) => ({
+      ...category, imageUrl: products[0]?.variants[0]?.images[0]?.url ?? null,
+    })));
   } catch (error) {
     console.log('[CATEGORIES_GET]', error);
     return new NextResponse('Internal error', { status: 500 });

@@ -2,6 +2,8 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 See the [multi-shop roadmap](ROADMAP.md) for the Admin/API and storefront rollout.
 
+See [e2e/README.md](e2e/README.md) to run the browser tests for both apps.
+
 See [SETUP.md](SETUP.md) for the Vietnamese step-by-step guide to configuring keys, running both apps, and deploying to Vercel Production.
 
 ## Getting Started

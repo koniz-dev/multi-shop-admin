@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { conflictResponse } from '@/lib/prisma-errors';
 import { auth } from '@clerk/nextjs/server';
 import { findManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
@@ -67,22 +68,29 @@ export async function POST(
     return new NextResponse('Product, size or color not found', { status: 404 });
   }
 
-  const variant = await prismadb.productVariant.create({
-    data: {
-      productId,
-      sku: sku || null,
-      price: Number(price),
-      stock: Number(stock),
-      sizeId,
-      colorId,
-      status,
-      images: {
-        createMany: {
-          data: images.map(({ url }: { url: string }) => ({ url })),
+  try {
+    const variant = await prismadb.productVariant.create({
+      data: {
+        productId,
+        sku: sku || null,
+        price: Number(price),
+        stock: Number(stock),
+        sizeId,
+        colorId,
+        status,
+        images: {
+          createMany: {
+            data: images.map(({ url }: { url: string }) => ({ url })),
+          },
         },
       },
-    },
-    include: { color: true, size: true, images: true },
-  });
-  return NextResponse.json(variant);
+      include: { color: true, size: true, images: true },
+    });
+    return NextResponse.json(variant);
+  } catch (error) {
+    const conflict = conflictResponse(error);
+    if (conflict) return conflict;
+    console.error('[PRODUCT_VARIANT_POST]', error);
+    return new NextResponse('Internal error', { status: 500 });
+  }
 }

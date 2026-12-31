@@ -1,13 +1,11 @@
-'use client';
+import { Loader2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
-import { Loader } from '@/components/ui/loader';
-
-const Loading = () => {
+export default function Loading() {
+  const t = useTranslations('common');
   return (
-    <div className="flex h-full w-full items-center justify-center">
-      <Loader />
+    <div role="status" className="flex min-h-[60dvh] items-center justify-center text-muted-foreground">
+      <Loader2 className="size-6 animate-spin" /><span className="sr-only">{t('loading')}</span>
     </div>
   );
-};
-
-export default Loading;
+}

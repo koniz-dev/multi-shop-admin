@@ -1,11 +1,12 @@
 'use client';
 
-import * as React from 'react';
-import { cn } from '@/lib/utils';
+import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Check, ChevronsUpDown, PlusCircle, Store } from 'lucide-react';
+import { Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
-import { Button } from './ui/button';
+import { BrandMark } from '@/components/brand';
+import { Button } from '@/components/ui/button';
 import {
   Command,
   CommandEmpty,
@@ -14,96 +15,48 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
-} from './ui/command';
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+} from '@/components/ui/command';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
 
-type PopoverTriggerProps = React.ComponentPropsWithoutRef<
-  typeof PopoverTrigger
->;
-
-interface StoreSwitcherProps extends PopoverTriggerProps {
-  items: Record<string, any>[];
-}
-
-export default function StoreSwitcher({
-  className,
-  items = [],
-}: StoreSwitcherProps) {
+export default function StoreSwitcher({ items }: { items: { id: string; name: string }[] }) {
+  const t = useTranslations('storeSwitcher');
   const params = useParams();
   const router = useRouter();
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = useState(false);
+  const current = items.find((item) => item.id === params.storeId);
 
-  const formattedItems = items.map((item) => ({
-    label: item.name,
-    value: item.id,
-  }));
-
-  const currentStore = formattedItems.find(
-    (item) => item.value === params.storeId,
-  );
-
-  const onStoreSelect = (store: { value: string; label: string }) => {
+  function go(href: string) {
     setOpen(false);
-    router.push(`/${store.value}`);
-  };
+    router.push(href);
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          role="combobox"
-          aria-expanded={open}
-          aria-label="Select a store"
-          className={cn('w-[200px] justify-between', className)}
-        >
-          <Store className="mr-2 h-4 w-4" />
-          {currentStore?.label}
-          <ChevronsUpDown className="ml-auto h-4 w-4 shrink-0 opacity-50" />
+        <Button variant="ghost" role="combobox" aria-expanded={open} aria-label={t('label', { name: current?.name ?? '' })}
+          className="h-11 w-full min-w-0 justify-start px-2">
+          <BrandMark className="size-7 shrink-0" />
+          <span className="truncate font-semibold">{current?.name}</span>
+          <ChevronsUpDown className="ml-auto opacity-50" />
         </Button>
       </PopoverTrigger>
-
-      <PopoverContent className="w-[200px] p-0">
+      <PopoverContent align="start" className="w-60 p-0">
         <Command>
+          {items.length > 5 && <CommandInput placeholder={t('search')} />}
           <CommandList>
-            <CommandInput placeholder="Search store..." />
-            <CommandEmpty>No store found.</CommandEmpty>
-            <CommandGroup heading="Stores">
-              {formattedItems.map((store) => (
-                <CommandItem
-                  key={store.value}
-                  onSelect={() => onStoreSelect(store)}
-                  className="text-sm"
-                >
-                  <Store className="mr-2 h-4 w-4" />
-                  {store.label}
-                  <Check
-                    className={cn(
-                      'ml-auto h-4 w-4',
-                      currentStore?.value === store.value
-                        ? 'opacity-100'
-                        : 'opacity-0',
-                    )}
-                  />
+            <CommandEmpty>{t('empty')}</CommandEmpty>
+            <CommandGroup heading={t('heading')}>
+              {items.map((store) => (
+                <CommandItem key={store.id} value={`${store.name} ${store.id}`} onSelect={() => go(`/${store.id}`)}>
+                  <span className="truncate">{store.name}</span>
+                  <Check className={cn('ml-auto', current?.id !== store.id && 'opacity-0')} />
                 </CommandItem>
               ))}
             </CommandGroup>
-          </CommandList>
-
-          <CommandSeparator />
-
-          <CommandList>
+            <CommandSeparator />
             <CommandGroup>
-              <CommandItem
-                onSelect={() => {
-                  setOpen(false);
-                  router.push('/requests');
-                }}
-              >
-                <PlusCircle className="mr-2 h-5 w-5" />
-                Đăng ký workspace hoặc shop
-              </CommandItem>
+              <CommandItem onSelect={() => go('/requests')}><PlusCircle />{t('request')}</CommandItem>
             </CommandGroup>
           </CommandList>
         </Command>

@@ -1,6 +1,7 @@
 import { AccessRequestKind, AccessRequestStatus, Prisma } from '@prisma/client';
 import { z } from 'zod';
 
+import type { Locale } from '@/i18n/config';
 import prismadb from '@/lib/prismadb';
 import { workspaceOwner } from '@/lib/store-access';
 
@@ -21,7 +22,7 @@ const requestInput = z.object({
   workspaceName: z.string().trim().max(100),
 });
 
-export async function createAccessRequest(applicantId: string, applicantEmail: string, form: FormData) {
+export async function createAccessRequest(applicantId: string, applicantEmail: string, locale: Locale, form: FormData) {
   const input = requestInput.safeParse({
     kind: form.get('kind'),
     name: form.get('name'),
@@ -62,6 +63,7 @@ export async function createAccessRequest(applicantId: string, applicantEmail: s
         submissionKey: `pending:${applicantId}`,
         applicantId,
         applicantEmail,
+        locale,
         kind,
         name,
         targetWorkspaceId,

@@ -4,7 +4,12 @@ import { z } from 'zod';
 
 import { changeApiCredential } from '@/lib/api-credentials';
 
-export type ApiKeyActionState = { error?: string; message?: string; secret?: string };
+// Codes, not sentences: the forms translate them for the current language.
+export type ApiKeyActionState = {
+  error?: 'invalid' | 'invalidGrant' | 'invalidShop' | 'missingShop' | 'forbidden' | 'stale' | 'wrongState' | 'failed';
+  message?: 'granted' | 'issued' | 'rotated' | 'revoked';
+  secret?: string;
+};
 export const apiKeyId = z.string().regex(/^[a-f\d]{24}$/);
 export const grantInput = z.object({
   label: z.string().trim().min(2).max(100),
@@ -27,13 +32,13 @@ export async function manageApiKey(storeId: string, userId: string, form: FormDa
     version: form.get('version') ?? undefined,
     operation: form.get('operation'),
   });
-  if (!input.success) return { error: 'Thao tác không hợp lệ.' };
+  if (!input.success) return { error: 'invalid' };
   try {
     const result = await changeApiCredential(storeId, input.data.grantId, userId, input.data.version, input.data.operation);
     refreshApiKeyPages(storeId);
     return result;
   } catch (error) {
     console.error('[API_KEY_CHANGE]', error);
-    return { error: 'Không thể thay đổi key. Vui lòng thử lại.' };
+    return { error: 'failed' };
   }
 }

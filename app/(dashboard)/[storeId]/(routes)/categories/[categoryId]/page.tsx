@@ -1,41 +1,38 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { requireManagedStore } from '@/lib/store-access';
-import prismadb from '@/lib/prismadb';
+import { Images } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
 
+import { EmptyState } from '@/components/empty-state';
+import { PageHeader } from '@/components/page-header';
+import { Section } from '@/components/section';
+import { Button } from '@/components/ui/button';
+import prismadb from '@/lib/prismadb';
+import { requireManagedStore } from '@/lib/store-access';
 import { CategoryForm } from './components/category-form';
 
-const CategoryPage = async (
-  props: {
-    params: Promise<{ categoryId: string; storeId: string }>;
-  }
-) => {
-  const params = await props.params;
-  await requireManagedStore(params.storeId);
-  let category = null;
-
-  if (params.categoryId !== 'new') {
-    category = await prismadb.category.findUnique({
-      where: {
-        id: params.categoryId,
-        storeId: params.storeId,
-      },
-    });
-    if (!category) notFound();
-  }
-
-  const billboards = await prismadb.billboard.findMany({
-    where: {
-      storeId: params.storeId,
-    },
-  });
-
+export default async function CategoryPage({ params }: { params: Promise<{ storeId: string; categoryId: string }> }) {
+  const { storeId, categoryId } = await params;
+  await requireManagedStore(storeId);
+  const [t, billboards, category] = await Promise.all([
+    getTranslations('categories'),
+    prismadb.billboard.findMany({ where: { storeId }, orderBy: { label: 'asc' }, select: { id: true, label: true, imageUrl: true } }),
+    categoryId === 'new' ? null : prismadb.category.findUnique({
+      where: { id: categoryId, storeId },
+      select: { id: true, name: true, billboardId: true },
+    }),
+  ]);
+  if (categoryId !== 'new' && !category) notFound();
   return (
-    <div className="flex flex-col">
-      <div className="flex-1 space-y-4 p-8 pt-6">
-        <CategoryForm billboards={billboards} initialData={category} />
-      </div>
+    <div className="max-w-3xl space-y-6">
+      <PageHeader title={category?.name ?? t('add')} description={t('formDescription')} back={{ href: `/${storeId}/categories`, label: t('title') }} />
+      {billboards.length === 0 ? (
+        <Section>
+          <EmptyState icon={<Images />} title={t('needBanner')} description={t('needBannerHint')}>
+            <Button asChild><Link href={`/${storeId}/billboards/new`}>{t('createBanner')}</Link></Button>
+          </EmptyState>
+        </Section>
+      ) : <CategoryForm storeId={storeId} initialData={category} billboards={billboards} />}
     </div>
   );
-};
-
-export default CategoryPage;
+}

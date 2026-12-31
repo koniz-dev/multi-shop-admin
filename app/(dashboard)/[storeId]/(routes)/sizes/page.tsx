@@ -1,42 +1,34 @@
-import { requireManagedStore } from '@/lib/store-access';
-import { format } from 'date-fns';
-import { enUS } from 'date-fns/locale';
+import Link from 'next/link';
+import { Plus } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
 
+import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
 import prismadb from '@/lib/prismadb';
+import { requireManagedStore } from '@/lib/store-access';
+import { SizesTable } from './components/table';
 
-import { SizeColumn } from './components/columns';
-import { SizesClient } from './components/client';
-
-interface PageProps {
-  params: Promise<{ storeId: string }>;
+export async function generateMetadata() {
+  return { title: (await getTranslations('sizes'))('title') };
 }
 
-const SizesPage = async (props: PageProps) => {
-  const params = await props.params;
-  await requireManagedStore(params.storeId);
-  const sizes = await prismadb.size.findMany({
-    where: {
-      storeId: params.storeId,
-    },
-    orderBy: {
-      createdAt: 'desc',
-    },
-  });
-
-  const formattedSizes: SizeColumn[] = sizes.map((item) => ({
-    id: item.id,
-    label: item.label,
-    guideImageUrl: item.guideImageUrl ?? undefined,
-    createdAt: format(item.createdAt, 'MMMM do, yyyy', { locale: enUS }),
-  }));
-
+export default async function SizesPage({ params }: { params: Promise<{ storeId: string }> }) {
+  const { storeId } = await params;
+  await requireManagedStore(storeId);
+  const [t, sizes] = await Promise.all([
+    getTranslations('sizes'),
+    prismadb.size.findMany({
+      where: { storeId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, label: true, guideImageUrl: true, createdAt: true, _count: { select: { variants: true } } },
+    }),
+  ]);
   return (
-    <div className="flex flex-col">
-      <div className="flex-1 space-y-4 p-8 pt-6">
-        <SizesClient data={formattedSizes} />
-      </div>
+    <div className="space-y-6">
+      <PageHeader title={t('title')} description={t('description')}>
+        <Button asChild><Link href={`/${storeId}/sizes/new`}><Plus />{t('add')}</Link></Button>
+      </PageHeader>
+      <SizesTable data={sizes.map(({ _count, ...item }) => ({ ...item, variants: _count.variants }))} />
     </div>
   );
-};
-
-export default SizesPage;
+}

@@ -7,44 +7,46 @@ import { apiKeyId, grantInput, manageApiKey, refreshApiKeyPages, type ApiKeyActi
 import { requirePlatformAdmin } from '@/lib/platform-access';
 import prismadb from '@/lib/prismadb';
 
+export type ShopStatusState = { error?: 'invalidShop' | 'missingShop' | 'stale' | 'failed' };
+
 export async function createGrant(storeId: string, _state: ApiKeyActionState, form: FormData): Promise<ApiKeyActionState> {
   const actorId = await requirePlatformAdmin();
-  if (!apiKeyId.safeParse(storeId).success) return { error: 'Shop không hợp lệ.' };
+  if (!apiKeyId.safeParse(storeId).success) return { error: 'invalidShop' };
   const input = grantInput.safeParse({ label: form.get('label'), scopes: form.getAll('scopes'), days: form.get('days') });
-  if (!input.success) return { error: 'Nhập tên, chọn quyền và đặt hạn từ 1 đến 365 ngày.' };
+  if (!input.success) return { error: 'invalidGrant' };
   try {
     if (!await prismadb.store.findUnique({ where: { id: storeId }, select: { id: true } })) {
-      return { error: 'Shop không tồn tại.' };
+      return { error: 'missingShop' };
     }
     await grantApiAccess(storeId, actorId, input.data.label, [...new Set(input.data.scopes)], input.data.days);
     refreshApiKeyPages(storeId);
-    return { message: 'Đã cấp quyền. Chủ shop có thể phát hành key trong Settings.' };
+    return { message: 'granted' };
   } catch (error) {
     console.error('[API_GRANT_CREATE]', error);
-    return { error: 'Không thể cấp quyền. Vui lòng thử lại.' };
+    return { error: 'failed' };
   }
 }
 
 export async function managePlatformKey(storeId: string, _state: ApiKeyActionState, form: FormData): Promise<ApiKeyActionState> {
   const actorId = await requirePlatformAdmin();
-  if (!apiKeyId.safeParse(storeId).success) return { error: 'Shop không hợp lệ.' };
+  if (!apiKeyId.safeParse(storeId).success) return { error: 'invalidShop' };
   return manageApiKey(storeId, actorId, form);
 }
 
 export async function setShopSuspended(
   storeId: string,
   suspend: boolean,
-  _state: { error?: string },
-): Promise<{ error?: string }> {
+  _state: ShopStatusState,
+): Promise<ShopStatusState> {
   await requirePlatformAdmin();
-  if (!apiKeyId.safeParse(storeId).success) return { error: 'Shop không hợp lệ.' };
+  if (!apiKeyId.safeParse(storeId).success) return { error: 'invalidShop' };
 
   try {
     const shop = await prismadb.store.findUnique({
       where: { id: storeId },
       select: { status: true, statusBeforeSuspension: true, updatedAt: true },
     });
-    if (!shop) return { error: 'Shop không tồn tại.' };
+    if (!shop) return { error: 'missingShop' };
     if (suspend ? shop.status !== 'SUSPENDED' : shop.status === 'SUSPENDED') {
       const { count } = await prismadb.store.updateMany({
         where: {
@@ -61,13 +63,13 @@ export async function setShopSuspended(
             }
           : { status: 'SUSPENDED', statusBeforeSuspension: shop.status ?? 'LEGACY' },
       });
-      if (count === 0) return { error: 'Trạng thái shop vừa thay đổi. Hãy tải lại trang và thử lại.' };
+      if (count === 0) return { error: 'stale' };
     }
     revalidatePath(`/platform/shops/${storeId}`);
-    revalidatePath(`/${storeId}/settings`);
+    revalidatePath(`/${storeId}`, 'layout');
     return {};
   } catch (error) {
     console.error('[SHOP_SUSPENSION]', error);
-    return { error: 'Không thể cập nhật trạng thái shop. Vui lòng thử lại.' };
+    return { error: 'failed' };
   }
 }

@@ -1,83 +1,93 @@
 'use client';
 
 import { CldUploadWidget } from 'next-cloudinary';
-import { useEffect, useState } from 'react';
+import Image from 'next/image';
+import { ImagePlus, X } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
 
 import { Button } from '@/components/ui/button';
-import Image from 'next/image';
-import { ImagePlus, Trash } from 'lucide-react';
-import { ScrollArea, ScrollBar } from './scroll-area';
+import { uploadWidgetText } from '@/i18n/upload-widget';
+import { cn } from '@/lib/utils';
 
 interface ImageUploadProps {
+  id?: string;
   disabled?: boolean;
   onChange: (value: string) => void;
   onRemove: (value: string) => void;
   value: string[];
+  multiple?: boolean;
+  wide?: boolean;
+  'aria-describedby'?: string;
+  'aria-invalid'?: boolean;
 }
 
-const ImageUpload: React.FC<ImageUploadProps> = ({
-  disabled,
-  onChange,
-  onRemove,
-  value,
-}) => {
-  const [isMounted, setIsMounted] = useState(false);
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
-
-  const onSuccess = (result: any) => {
-    onChange(result.info.secure_url);
-  };
-
-  if (!isMounted) {
-    return null;
-  }
-
+export default function ImageUpload({ id, disabled, onChange, onRemove, value, multiple, wide, ...aria }: ImageUploadProps) {
+  const t = useTranslations('upload');
+  const locale = useLocale();
+  const frame = wide ? 'aspect-[12/5] w-full' : 'size-32';
   return (
-    <div>
-      <ScrollArea className="mb-4 w-full">
-        <div className="flex flex-row items-center gap-4">
-          {value.map((url) => (
-            <div
-              key={url}
-              className="relative w-[200px] h-[200px] rounded-md overflow-hidden flex-shrink-0"
-            >
-              <div className="z-10 absolute top-2 right-2">
-                <Button
-                  type="button"
-                  onClick={() => onRemove(url)}
-                  variant="destructive"
-                  size="sm"
-                >
-                  <Trash className="h-4 w-4" />
-                </Button>
-              </div>
-              <Image fill className="object-cover" alt="Image" src={url} />
-            </div>
-          ))}
+    <div className="flex flex-wrap gap-3">
+      {value.map((url, index) => (
+        <div key={url} className={cn('group relative overflow-hidden rounded-lg border bg-muted', frame)}>
+          <Image
+            fill
+            // Older records can point at hosts the image optimizer does not allow.
+            unoptimized={!url.startsWith('https://res.cloudinary.com/')}
+            sizes={wide ? '(max-width: 1024px) 100vw, 700px' : '128px'}
+            className="object-cover"
+            alt={t('imageAlt', { number: index + 1 })}
+            src={url}
+          />
+          <Button
+            type="button"
+            size="icon"
+            variant="secondary"
+            disabled={disabled}
+            onClick={() => onRemove(url)}
+            aria-label={t('remove', { number: index + 1 })}
+            className="absolute right-1.5 top-1.5 size-7"
+          >
+            <X />
+          </Button>
+          {multiple && index === 0 && (
+            <span className="absolute bottom-1.5 left-1.5 rounded bg-background/90 px-1.5 py-0.5 text-xs font-medium">{t('cover')}</span>
+          )}
         </div>
-        <ScrollBar orientation="horizontal" className="mt-4" />
-      </ScrollArea>
-
-      <CldUploadWidget onSuccess={onSuccess} uploadPreset={process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || 'btadrt9x'}>
-        {({ open }) => {
-          return (
-            <Button
+      ))}
+      {(multiple || !value.length) && (
+        <CldUploadWidget
+          uploadPreset={process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || 'btadrt9x'}
+          options={{
+            multiple: !!multiple,
+            sources: ['local', 'url', 'camera'],
+            clientAllowedFormats: ['image'],
+            language: locale,
+            text: uploadWidgetText,
+          }}
+          onSuccess={({ info }) => {
+            if (info && typeof info !== 'string') onChange(info.secure_url);
+          }}
+        >
+          {({ open }) => (
+            <button
+              id={id}
               type="button"
               disabled={disabled}
-              variant="secondary"
               onClick={() => open()}
+              // The field's label would otherwise replace the button's own text.
+              aria-label={t(multiple ? 'addImages' : 'addImage')}
+              {...aria}
+              className={cn(
+                'flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-input p-3 text-center text-sm text-muted-foreground outline-none transition-colors hover:border-primary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 aria-invalid:border-destructive',
+                frame,
+              )}
             >
-              <ImagePlus className="h-4 w-4 mr-2" />
-              Upload an Image
-            </Button>
-          );
-        }}
-      </CldUploadWidget>
+              <ImagePlus className="size-5" />
+              {t(multiple ? 'addImages' : 'addImage')}
+            </button>
+          )}
+        </CldUploadWidget>
+      )}
     </div>
   );
-};
-
-export default ImageUpload;
+}

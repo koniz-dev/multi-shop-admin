@@ -71,21 +71,21 @@ export async function changeApiCredential(storeId: string, grantId: string, acto
     });
     if (!grant || grant.revokedAt || grant.version !== expectedVersion
       || (operation !== 'revoke' && grant.expiresAt <= now)) {
-      return { error: 'Quyền đã thay đổi hoặc hết hạn. Hãy tải lại trang.' };
+      return { error: 'stale' } as const;
     }
     if ((operation === 'issue' && grant._count.credentials > 0) || (operation === 'rotate' && grant._count.credentials === 0)) {
-      return { error: 'Thao tác không phù hợp với trạng thái hiện tại.' };
+      return { error: 'wrongState' } as const;
     }
 
     const claimed = await tx.apiGrant.updateMany({
       where: { id: grantId, storeId, version: expectedVersion },
       data: { version: { increment: 1 }, ...(operation === 'revoke' ? { revokedAt: now } : {}) },
     });
-    if (!claimed.count) return { error: 'Quyền đã thay đổi. Hãy tải lại trang.' };
+    if (!claimed.count) return { error: 'stale' } as const;
 
     if (operation === 'revoke') {
       await tx.apiKeyAudit.create({ data: { grantId, actorId, event: 'REVOKED' } });
-      return { message: 'Đã thu hồi toàn bộ key thuộc quyền này.' };
+      return { message: 'revoked' } as const;
     }
     if (operation === 'rotate') {
       await tx.apiCredential.updateMany({
@@ -101,6 +101,6 @@ export async function changeApiCredential(storeId: string, grantId: string, acto
     await tx.apiKeyAudit.create({
       data: { grantId, actorId, credentialId: id, event: operation === 'issue' ? 'ISSUED' : 'ROTATED' },
     });
-    return { secret, message: operation === 'issue' ? 'Đã phát hành key.' : 'Đã xoay vòng key.' };
+    return { secret, message: operation === 'issue' ? 'issued' : 'rotated' } as const;
   });
 }

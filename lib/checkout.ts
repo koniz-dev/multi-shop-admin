@@ -3,7 +3,12 @@ import { Prisma } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
+import { isLocale, type Locale, locales } from '@/i18n/config';
+import { discountCode, discountStatus, discountTerms } from '@/lib/discounts';
+import { mailLanguage } from '@/lib/mailer';
+import { priceOrder } from '@/lib/pricing';
 import prismadb from '@/lib/prismadb';
+import { orderSearchText } from '@/lib/search';
 import { stripe } from '@/lib/stripe';
 import { reconcileExpiredReservations } from '@/lib/stripe-fulfillment';
 import { isPublicStore } from '@/lib/storefront-access';
@@ -14,6 +19,8 @@ const objectId = z.string().regex(/^[a-f\d]{24}$/i).transform((id) => id.toLower
 const checkoutKey = z.string().regex(/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i);
 const checkoutInput = z.object({
   storefrontSlug: storefrontSlug.optional(),
+  locale: z.enum(locales).optional(),
+  discountCode: z.string().max(100).optional(),
   items: z.array(z.object({
     variantId: objectId,
     quantity: z.number().int().min(1).max(999),
@@ -59,7 +66,7 @@ async function checkoutReturnPath(storeId: string, slug?: string) {
 }
 
 async function reserveCheckout(storeId: string, requestKey: string, fingerprint: string, returnCart: string,
-  items: Map<string, number>) {
+  items: Map<string, number>, locale?: Locale, code?: string) {
   try {
     return await transaction(async (tx) => {
       const existing = await tx.checkoutReservation.findUnique({ where: { requestKey }, include: includeOrder });
@@ -83,7 +90,21 @@ async function reserveCheckout(storeId: string, requestKey: string, fingerprint:
         unitAmount: Math.round(variant.price * 100),
         productName: variant.product.name,
       }));
-      const amount = orderItems.reduce((sum, item) => sum + item.quantity * item.unitAmount, 0);
+      const store = await tx.store.findUniqueOrThrow({
+        where: { id: storeId }, select: { shippingFee: true, freeShippingFrom: true },
+      });
+      const discount = code ? await tx.discount.findUnique({ where: { storeId_code: { storeId, code } } }) : null;
+      const { total: amount, shippingAmount, discountAmount } = priceOrder(
+        orderItems.reduce((sum, item) => sum + item.quantity * item.unitAmount, 0),
+        { fee: store.shippingFee ?? 0, freeFrom: store.freeShippingFrom },
+        discount && discountTerms(discount),
+      );
+      if (code) {
+        if (!discount || discountStatus(discount) !== 'active' || !discountAmount) throw new CheckoutError(409, 'Discount does not apply');
+        // Checking the count again keeps two buyers from sharing the last use.
+        const used = await tx.discount.updateMany({ where: { id: discount.id, used: discount.used }, data: { used: { increment: 1 } } });
+        if (!used.count) throw new CheckoutError(409, 'Discount does not apply');
+      }
       if (orderItems.some(({ unitAmount }) => !Number.isSafeInteger(unitAmount) || unitAmount < 0)
         || (amount > 0 && amount < 50) || amount > 99_999_999) {
         throw new CheckoutError(400, 'Unsupported checkout amount');
@@ -98,12 +119,14 @@ async function reserveCheckout(storeId: string, requestKey: string, fingerprint:
         if (!claimed.count) throw new CheckoutError(409, 'One or more items are out of stock');
       }
       const order = await tx.order.create({
-        data: { storeId, orderItems: { create: orderItems } },
-        select: { id: true },
+        data: { storeId, locale, orderItems: { create: orderItems } },
+        select: { id: true, orderItems: { select: { productName: true } } },
       });
+      await tx.order.update({ where: { id: order.id }, data: { searchText: orderSearchText(order) } });
       const expiresAt = new Date(Date.now() + pendingMs);
       return tx.checkoutReservation.create({
         data: { storeId, orderId: order.id, requestKey, fingerprint, returnCart, amount,
+          shippingAmount, discountAmount, discountCode: discount?.code, discountId: discount?.id,
           expiresAt, reconcileAt: expiresAt },
         include: includeOrder,
       });
@@ -116,12 +139,31 @@ async function reserveCheckout(storeId: string, requestKey: string, fingerprint:
   }
 }
 
+/** Shows the discount as its own line on Stripe. Each coupon works for one checkout only. */
+async function stripeCoupon(reservation: { id: string; discountAmount: number | null; discountCode: string | null }) {
+  if (!reservation.discountAmount) return null;
+  const coupon = await stripe.coupons.create({
+    amount_off: reservation.discountAmount,
+    currency: 'usd',
+    duration: 'once',
+    max_redemptions: 1,
+    name: reservation.discountCode ?? undefined,
+    metadata: { reservationId: reservation.id },
+  }, { idempotencyKey: `coupon:${reservation.id}`, timeout: 10_000, maxNetworkRetries: 1 });
+  return coupon.id;
+}
+
 export async function startCheckout(req: Request, requestedStoreId: string, headers: HeadersInit = {}) {
   try {
     const shop = objectId.safeParse(requestedStoreId);
     const input = checkoutInput.safeParse(await req.json().catch(() => null));
     const idempotencyKey = checkoutKey.safeParse(req.headers.get('Idempotency-Key') ?? randomUUID());
     if (!shop.success || !input.success || !idempotencyKey.success) throw new CheckoutError(400, 'Invalid shop or checkout items');
+
+    // Any text the buyer types is allowed in. Only a code that could exist is looked up.
+    const typedCode = input.data.discountCode?.trim();
+    const code = typedCode ? discountCode.safeParse(typedCode) : null;
+    if (code && !code.success) throw new CheckoutError(409, 'Discount does not apply');
 
     const storeId = shop.data;
     if (!await isPublicStore(storeId)) throw new CheckoutError(404, 'Shop not found');
@@ -132,8 +174,8 @@ export async function startCheckout(req: Request, requestedStoreId: string, head
 
     await reconcileExpiredReservations(storeId);
     const requestKey = `${storeId}:${idempotencyKey.data.toLowerCase()}`;
-    const fingerprint = createHash('sha256').update(JSON.stringify([returnCart, sorted])).digest('hex');
-    const reservation = await reserveCheckout(storeId, requestKey, fingerprint, returnCart, items);
+    const fingerprint = createHash('sha256').update(JSON.stringify([returnCart, sorted, ...(code ? [code.data] : [])])).digest('hex');
+    const reservation = await reserveCheckout(storeId, requestKey, fingerprint, returnCart, items, input.data.locale, code?.data);
     if (reservation.fingerprint !== fingerprint) throw new CheckoutError(409, 'Checkout request changed');
     if (reservation.state !== 'RESERVED' || reservation.expiresAt.getTime() <= Date.now()) {
       throw new CheckoutError(409, 'Checkout session is closed. Start a new checkout.');
@@ -142,10 +184,13 @@ export async function startCheckout(req: Request, requestedStoreId: string, head
       throw new CheckoutError(409, 'Checkout session could not be opened. Start a new checkout.');
     }
 
+    const coupon = reservation.stripeSessionId ? null : await stripeCoupon(reservation);
     const session = reservation.stripeSessionId
       ? await stripe.checkout.sessions.retrieve(reservation.stripeSessionId, { timeout: 10_000, maxNetworkRetries: 1 })
       : await stripe.checkout.sessions.create({
           mode: 'payment',
+          // Read back from the order so a retry sends Stripe the same request.
+          ...(isLocale(reservation.order.locale) ? { locale: reservation.order.locale } : {}),
           adaptive_pricing: { enabled: false },
           line_items: reservation.order.orderItems.map((item) => ({
             quantity: item.quantity,
@@ -155,6 +200,16 @@ export async function startCheckout(req: Request, requestedStoreId: string, head
               unit_amount: item.unitAmount!,
             },
           })),
+          ...(coupon ? { discounts: [{ coupon }] } : {}),
+          ...(reservation.shippingAmount ? {
+            shipping_options: [{
+              shipping_rate_data: {
+                type: 'fixed_amount',
+                display_name: mailLanguage(reservation.order.locale).t('order.shipping'),
+                fixed_amount: { amount: reservation.shippingAmount, currency: 'usd' },
+              },
+            }],
+          } : {}),
           expires_at: Math.floor(reservation.expiresAt.getTime() / 1000),
           billing_address_collection: 'required',
           phone_number_collection: { enabled: true },

@@ -1,39 +1,35 @@
-import { requireManagedStore } from '@/lib/store-access';
-import { format } from 'date-fns';
-import { enUS } from 'date-fns/locale';
+import Link from 'next/link';
+import { Plus } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
 
-
+import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
 import prismadb from '@/lib/prismadb';
-import { BillboardColumn } from './components/columns';
-import { BillboardClient } from './components/client';
+import { requireManagedStore } from '@/lib/store-access';
+import { BillboardsTable } from './components/table';
 
-interface PageProps {
-  params: Promise<{ storeId: string }>;
+export async function generateMetadata() {
+  return { title: (await getTranslations('billboards'))('title') };
 }
 
-
-const BillboardsPage = async (props: PageProps) => {
-  const { storeId } = await props.params;
+export default async function BillboardsPage({ params }: { params: Promise<{ storeId: string }> }) {
+  const { storeId } = await params;
   await requireManagedStore(storeId);
-
-  const billboards = await prismadb.billboard.findMany({
-    where: { storeId },
-    orderBy: { createdAt: 'desc' },
-  });
-
-  const formattedBillboards: BillboardColumn[] = billboards.map((item) => ({
-    id: item.id,
-    label: item.label,
-    createdAt: format(item.createdAt, 'MMMM do, yyyy', { locale: enUS }),
-  }));
-
+  const [t, billboards, storefront] = await Promise.all([
+    getTranslations('billboards'),
+    prismadb.billboard.findMany({
+      where: { storeId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, label: true, imageUrl: true, createdAt: true, categories: { where: { storeId }, select: { name: true } } },
+    }),
+    prismadb.storefrontConfig.findFirst({ where: { storeId }, select: { billboardId: true } }),
+  ]);
   return (
-    <div className="flex flex-col">
-      <div className="flex-1 space-y-4 p-8 pt-6">
-        <BillboardClient data={formattedBillboards} />
-      </div>
+    <div className="space-y-6">
+      <PageHeader title={t('title')} description={t('description')}>
+        <Button asChild><Link href={`/${storeId}/billboards/new`}><Plus />{t('add')}</Link></Button>
+      </PageHeader>
+      <BillboardsTable data={billboards.map(({ categories, ...item }) => ({ ...item, usedBy: [...(storefront?.billboardId === item.id ? [t('homePage')] : []), ...categories.map(({ name }) => name)] }))} />
     </div>
   );
-};
-
-export default BillboardsPage;
+}

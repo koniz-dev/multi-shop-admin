@@ -1,4 +1,4 @@
-import { isMissingRecord } from '@/lib/prisma-errors';
+import { conflictResponse, isMissingRecord } from '@/lib/prisma-errors';
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 
@@ -53,6 +53,13 @@ export async function DELETE(
       return new NextResponse('Unauthorized', { status: 403 });
     }
 
+    // The home page points at its banner by id only, so the database cannot refuse this.
+    const onHomePage = await prismadb.storefrontConfig.findFirst({
+      where: { storeId: params.storeId, billboardId: params.billboardId },
+      select: { id: true },
+    });
+    if (onHomePage) return new NextResponse('Still in use', { status: 409 });
+
     const billboard = await prismadb.billboard.delete({
       where: {
         id: params.billboardId,
@@ -63,6 +70,8 @@ export async function DELETE(
     return NextResponse.json(billboard);
   } catch (error) {
     if (isMissingRecord(error)) return new NextResponse('Not found', { status: 404 });
+    const conflict = conflictResponse(error);
+    if (conflict) return conflict;
     console.log('[BILLBOARD_DELETE]', error);
     return new NextResponse('Internal error', { status: 500 });
   }
@@ -116,6 +125,8 @@ export async function PATCH(
     return NextResponse.json(billboard);
   } catch (error) {
     if (isMissingRecord(error)) return new NextResponse('Not found', { status: 404 });
+    const conflict = conflictResponse(error);
+    if (conflict) return conflict;
     console.log('[BILLBOARD_PATCH]', error);
     return new NextResponse('Internal error', { status: 500 });
   }

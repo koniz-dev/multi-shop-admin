@@ -2,6 +2,7 @@
 
 import { currentUser } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
+import { getLocale } from 'next-intl/server';
 
 import { sendAccessEmail } from '@/lib/access-email';
 import { createAccessRequest } from '@/lib/access-requests';
@@ -15,7 +16,7 @@ export async function submitAccessRequest(formData: FormData) {
 
   let notice: string;
   try {
-    const result = await createAccessRequest(user.id, address.emailAddress, formData);
+    const result = await createAccessRequest(user.id, address.emailAddress, await getLocale(), formData);
     notice = result.notice;
     if (result.notice === 'submitted') {
       await sendAccessEmail(result.id, 'NEW_REQUEST').catch((error) => {

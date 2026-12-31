@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
+import { conflictResponse } from '@/lib/prisma-errors';
 import { auth } from '@clerk/nextjs/server';
 import { findManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
+import { productSearchText } from '@/lib/search';
 import { isPublicStore } from '@/lib/storefront-access';
 
 export async function POST(
@@ -40,6 +42,7 @@ export async function POST(
     const product = await prismadb.product.create({
       data: {
         name,
+        searchText: productSearchText(String(name)),
         description,
         status,
         isFeatured,
@@ -50,6 +53,8 @@ export async function POST(
 
     return NextResponse.json(product);
   } catch (error) {
+    const conflict = conflictResponse(error);
+    if (conflict) return conflict;
     console.error('[PRODUCTS_POST]', error);
     return new NextResponse('Internal error', { status: 500 });
   }

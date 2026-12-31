@@ -1,8 +1,9 @@
-import { isMissingRecord } from '@/lib/prisma-errors';
+import { conflictResponse, isMissingRecord } from '@/lib/prisma-errors';
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { findManagedStore } from '@/lib/store-access';
 import prismadb from '@/lib/prismadb';
+import { productSearchText } from '@/lib/search';
 import { isPublicStore } from '@/lib/storefront-access';
 
 // Allowed product statuses
@@ -76,7 +77,7 @@ export async function PATCH(
     }
 
     // Prepare update payload
-    const updateData: any = { name, description, isFeatured };
+    const updateData: any = { name, searchText: productSearchText(String(name)), description, isFeatured };
     if (status) updateData.status = status;
     if (categoryId) {
       const category = await prismadb.category.findUnique({ where: { id: categoryId, storeId } });
@@ -95,6 +96,8 @@ export async function PATCH(
     return NextResponse.json({ success: true, data: { ...updated, category } });
   } catch (error) {
     if (isMissingRecord(error)) return new NextResponse('Not found', { status: 404 });
+    const conflict = conflictResponse(error);
+    if (conflict) return conflict;
     console.error('[PRODUCT_PATCH]', error);
     return new NextResponse('Internal error', { status: 500 });
   }
@@ -126,6 +129,8 @@ export async function DELETE(
     return new NextResponse(null, { status: 204 });
   } catch (error) {
     if (isMissingRecord(error)) return new NextResponse('Not found', { status: 404 });
+    const conflict = conflictResponse(error);
+    if (conflict) return conflict;
     console.error('[PRODUCT_DELETE]', error);
     return new NextResponse('Internal error', { status: 500 });
   }

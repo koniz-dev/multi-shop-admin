@@ -1,28 +1,24 @@
 import { notFound } from 'next/navigation';
-import { requireManagedStore } from '@/lib/store-access';
-import prismadb from '@/lib/prismadb';
+import { getTranslations } from 'next-intl/server';
 
+import { PageHeader } from '@/components/page-header';
+import prismadb from '@/lib/prismadb';
+import { requireManagedStore } from '@/lib/store-access';
 import { SizeForm } from './components/size-form';
 
-interface PageProps {
-  params: Promise<{ storeId: string; sizeId: string }>;
-}
-
-const SizePage = async (props: PageProps) => {
-  const { storeId, sizeId } = await props.params;
+export default async function SizePage({ params }: { params: Promise<{ storeId: string; sizeId: string }> }) {
+  const { storeId, sizeId } = await params;
   await requireManagedStore(storeId);
-  const size = sizeId !== 'new'
-    ? await prismadb.size.findUnique({ where: { id: sizeId, storeId } })
-    : null;
+  const size = sizeId === 'new' ? null : await prismadb.size.findUnique({
+    where: { id: sizeId, storeId },
+    select: { id: true, label: true, guideImageUrl: true },
+  });
   if (sizeId !== 'new' && !size) notFound();
-
+  const t = await getTranslations('sizes');
   return (
-    <div className="flex flex-col">
-      <div className="flex-1 space-y-4 p-8 pt-6">
-        <SizeForm initialData={size} />
-      </div>
+    <div className="max-w-3xl space-y-6">
+      <PageHeader title={size?.label ?? t('add')} description={t('formDescription')} back={{ href: `/${storeId}/sizes`, label: t('title') }} />
+      <SizeForm storeId={storeId} initialData={size} />
     </div>
   );
-};
-
-export default SizePage;
+}

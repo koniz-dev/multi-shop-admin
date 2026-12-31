@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { conflictResponse } from '@/lib/prisma-errors';
 import { auth } from '@clerk/nextjs/server';
 
 import { findManagedStore } from '@/lib/store-access';
@@ -46,6 +47,8 @@ export async function POST(req: Request, props: { params: Promise<{ storeId: str
 
     return NextResponse.json(billboard);
   } catch (error) {
+    const conflict = conflictResponse(error);
+    if (conflict) return conflict;
     console.log('[BILLBOARDS_POST]', error);
     return new NextResponse('Internal error', { status: 500 });
   }

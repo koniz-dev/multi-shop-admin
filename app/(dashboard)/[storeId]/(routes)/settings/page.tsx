@@ -1,45 +1,23 @@
-import Link from 'next/link';
+import { getTranslations } from 'next-intl/server';
 
+import { PageHeader } from '@/components/page-header';
 import { requireManagedStore } from '@/lib/store-access';
-import prismadb from '@/lib/prismadb';
-import { storefrontOrigin } from '@/lib/storefront-config';
-
+import { ShippingForm } from './components/shipping-form';
 import { SettingsForm } from './components/settings-form';
-import StorefrontForm from './components/storefront-form';
 
-const SettingsPage = async (props: {
-  params: Promise<{ storeId: string }>;
-}) => {
-  const params = await props.params;
-  const store = await requireManagedStore(params.storeId);
-  const [config, billboards] = await Promise.all([
-    prismadb.storefrontConfig.findUnique({
-      where: { storeId: store.id },
-      select: { slug: true, billboardId: true, pilotRoute: true },
-    }),
-    prismadb.billboard.findMany({
-      where: { storeId: store.id },
-      select: { id: true, label: true },
-      orderBy: [{ label: 'asc' }, { id: 'asc' }],
-    }),
-  ]);
+export async function generateMetadata() {
+  return { title: (await getTranslations('settings'))('title') };
+}
 
+export default async function SettingsPage({ params }: { params: Promise<{ storeId: string }> }) {
+  const store = await requireManagedStore((await params).storeId);
+  const t = await getTranslations('settings');
   return (
-    <div className="flex flex-col">
-      <div className="flex-1 space-y-4 p-8 pt-6">
-        <SettingsForm initialData={store} />
-        <Link href={`/${store.id}/settings/api-keys`} className="mt-4 inline-block underline">Integration API keys</Link>
-        <StorefrontForm
-          storeId={store.id}
-          status={store.status}
-          config={config}
-          billboards={billboards}
-          storefrontOrigin={storefrontOrigin()}
-        />
-        <Link href={`/${store.id}/settings/preview`} className="inline-block underline">Preview storefront</Link>
-      </div>
+    <div className="max-w-3xl space-y-6">
+      <PageHeader title={t('title')} description={t('description')} />
+      <SettingsForm store={{ id: store.id, name: store.name }}>
+        <ShippingForm storeId={store.id} fee={store.shippingFee ?? 0} freeFrom={store.freeShippingFrom} />
+      </SettingsForm>
     </div>
   );
-};
-
-export default SettingsPage;
+}

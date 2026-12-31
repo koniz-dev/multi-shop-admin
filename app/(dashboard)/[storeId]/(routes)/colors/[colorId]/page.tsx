@@ -1,29 +1,24 @@
 import { notFound } from 'next/navigation';
-import { requireManagedStore } from '@/lib/store-access';
-import prismadb from '@/lib/prismadb';
+import { getTranslations } from 'next-intl/server';
 
+import { PageHeader } from '@/components/page-header';
+import prismadb from '@/lib/prismadb';
+import { requireManagedStore } from '@/lib/store-access';
 import { ColorForm } from './components/color-form';
 
-interface PageProps {
-  params: Promise<{ storeId: string; colorId: string }>;
-}
-
-
-const ColorPage = async (props: PageProps) => {
-  const { storeId, colorId } = await props.params;
+export default async function ColorPage({ params }: { params: Promise<{ storeId: string; colorId: string }> }) {
+  const { storeId, colorId } = await params;
   await requireManagedStore(storeId);
-  const color = colorId !== 'new'
-    ? await prismadb.color.findUnique({ where: { id: colorId, storeId } })
-    : null;
+  const color = colorId === 'new' ? null : await prismadb.color.findUnique({
+    where: { id: colorId, storeId },
+    select: { id: true, name: true, value: true },
+  });
   if (colorId !== 'new' && !color) notFound();
-
+  const t = await getTranslations('colors');
   return (
-    <div className="flex flex-col">
-      <div className="flex-1 space-y-4 p-8 pt-6">
-        <ColorForm initialData={color} />
-      </div>
+    <div className="max-w-3xl space-y-6">
+      <PageHeader title={color?.name ?? t('add')} description={t('formDescription')} back={{ href: `/${storeId}/colors`, label: t('title') }} />
+      <ColorForm storeId={storeId} initialData={color} />
     </div>
   );
-};
-
-export default ColorPage;
+}

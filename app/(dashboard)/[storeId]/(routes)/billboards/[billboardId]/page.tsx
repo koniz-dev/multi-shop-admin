@@ -1,35 +1,24 @@
 import { notFound } from 'next/navigation';
-import { requireManagedStore } from '@/lib/store-access';
-import prismadb from '@/lib/prismadb';
+import { getTranslations } from 'next-intl/server';
 
+import { PageHeader } from '@/components/page-header';
+import prismadb from '@/lib/prismadb';
+import { requireManagedStore } from '@/lib/store-access';
 import { BillboardForm } from './components/billboard-form';
 
-const BillboardPage = async (
-  props: {
-    params: Promise<{ storeId: string; billboardId: string }>;
-  }
-) => {
-  const params = await props.params;
-  await requireManagedStore(params.storeId);
-  let billboard = null;
-
-  if (params.billboardId !== 'new') {
-    billboard = await prismadb.billboard.findUnique({
-      where: {
-        id: params.billboardId,
-        storeId: params.storeId,
-      },
-    });
-    if (!billboard) notFound();
-  }
-
+export default async function BillboardPage({ params }: { params: Promise<{ storeId: string; billboardId: string }> }) {
+  const { storeId, billboardId } = await params;
+  await requireManagedStore(storeId);
+  const billboard = billboardId === 'new' ? null : await prismadb.billboard.findUnique({
+    where: { id: billboardId, storeId },
+    select: { id: true, label: true, imageUrl: true },
+  });
+  if (billboardId !== 'new' && !billboard) notFound();
+  const t = await getTranslations('billboards');
   return (
-    <div className="flex flex-col">
-      <div className="flex-1 space-y-4 p-8 pt-6">
-        <BillboardForm initialData={billboard} />
-      </div>
+    <div className="max-w-3xl space-y-6">
+      <PageHeader title={billboard?.label ?? t('add')} description={t('formDescription')} back={{ href: `/${storeId}/billboards`, label: t('title') }} />
+      <BillboardForm storeId={storeId} initialData={billboard} />
     </div>
   );
-};
-
-export default BillboardPage;
+}

@@ -1,5 +1,7 @@
 import { SignUp } from '@clerk/nextjs';
 
+import { ClientOnly } from '@/components/client-only';
+
 export default function Page() {
-  return <SignUp />;
+  return <ClientOnly><SignUp /></ClientOnly>;
 }

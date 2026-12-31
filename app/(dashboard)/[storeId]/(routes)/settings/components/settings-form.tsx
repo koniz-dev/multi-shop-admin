@@ -1,153 +1,80 @@
 'use client';
 
-import * as z from 'zod';
 import axios from 'axios';
-import { Trash } from 'lucide-react';
-import { Store } from '@prisma/client';
-import { toast } from 'react-hot-toast';
-import { useForm } from 'react-hook-form';
-import { Fragment, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useParams, useRouter } from 'next/navigation';
+import { Loader2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { type ReactNode, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import * as z from 'zod';
 
-import { Input } from '@/components/ui/input';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { Section } from '@/components/section';
 import { Button } from '@/components/ui/button';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import { Separator } from '@/components/ui/separator';
-import { Heading } from '@/components/ui/heading';
-import { AlertModal } from '@/components/modals/alert-modal';
-import { ApiAlert } from '@/components/ui/api-alert';
-import { useOrigin } from '@/hooks/use-origin';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useMutation } from '@/hooks/use-mutation';
 
-const formSchema = z.object({
-  name: z.string().min(2),
-});
-
-type SettingsFormValues = z.infer<typeof formSchema>;
-
-interface SettingsFormProps {
-  initialData: Store;
-}
-
-export const SettingsForm: React.FC<SettingsFormProps> = ({ initialData }) => {
-  const params = useParams();
-  const router = useRouter();
-  const origin = useOrigin();
-
-  const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-
-  const form = useForm<SettingsFormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: initialData,
+export function SettingsForm({ store, children }: {
+  store: { id: string; name: string };
+  /** Sections between the name and deleting the shop. */
+  children: ReactNode;
+}) {
+  const t = useTranslations('settings');
+  const common = useTranslations('common');
+  const v = useTranslations('validation');
+  const update = useMutation();
+  const removal = useMutation();
+  const [confirming, setConfirming] = useState(false);
+  const [typed, setTyped] = useState('');
+  const form = useForm({
+    resolver: zodResolver(z.object({ name: z.string().trim().min(2, v('min', { count: 2 })).max(100, v('max', { count: 100 })) })),
+    defaultValues: { name: store.name },
   });
-
-  const onSubmit = async (data: SettingsFormValues) => {
-    setLoading(true);
-    try {
-      await axios.patch(`/api/stores/${params.storeId}`, data);
-      router.refresh();
-      toast.success('Store updated.');
-    } catch (error: any) {
-      if (axios.isAxiosError(error) && error.response) {
-        toast.error(error.response.data?.message || 'Failed to update store.');
-      } else {
-        toast.error('Network error. Please try again.');
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const onDelete = async () => {
-    setLoading(true);
-    try {
-      await axios.delete(`/api/stores/${params.storeId}`);
-      router.refresh();
-      router.push('/');
-      toast.success('Store deleted.');
-    } catch (error: any) {
-      if (axios.isAxiosError(error) && error.response) {
-        toast.error(error.response.data?.message || 'Failed to delete store.');
-      } else {
-        toast.error('Network error. Please try again.');
-      }
-    } finally {
-      setLoading(false);
-      setOpen(false);
-    }
-  };
+  const endpoint = `/api/stores/${store.id}`;
 
   return (
-    <Fragment>
-      <AlertModal
-        isOpen={open}
-        onClose={() => setOpen(false)}
-        onConfirm={onDelete}
-        loading={loading}
-      />
-
-      <div className="flex items-center justify-between">
-        <Heading
-          title="Store settings"
-          description="Manage store preferences"
-        />
-        <Button
-          disabled={loading}
-          variant="destructive"
-          size="sm"
-          onClick={() => setOpen(true)}
+    <>
+      <Section title={t('general')}>
+        <Form {...form}>
+          <form noValidate className="space-y-5" onSubmit={form.handleSubmit((data) => update.run(() => axios.patch(endpoint, data), { success: common('saved') }))}>
+            <FormField control={form.control} name="name" render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('name')}</FormLabel>
+                <FormControl><Input disabled={update.pending} className="max-w-md" {...field} /></FormControl>
+                <FormDescription>{t('nameHint')}</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <Button type="submit" disabled={update.pending}>{update.pending && <Loader2 className="animate-spin" />}{common('save')}</Button>
+          </form>
+        </Form>
+      </Section>
+      {children}
+      <Section title={t('danger')} description={t('dangerHint')} className="border-destructive/40">
+        <Button type="button" variant="destructive" onClick={() => { setTyped(''); setConfirming(true); }}>{t('delete')}</Button>
+        <ConfirmDialog
+          open={confirming}
+          onOpenChange={setConfirming}
+          title={common('deleteTitle', { name: store.name })}
+          description={t('deleteDescription')}
+          confirm={t('delete')}
+          pending={removal.pending}
+          disabled={typed.trim() !== store.name.trim()}
+          onConfirm={async () => {
+            await removal.run(() => axios.delete(endpoint), {
+              success: common('deleted', { name: store.name }), conflict: t('inUse'), redirectTo: '/',
+            });
+            setConfirming(false);
+          }}
         >
-          <Trash className="h-4 w-4" />
-        </Button>
-      </div>
-
-      <Separator />
-
-      <Form {...form}>
-        <form
-          onSubmit={form.handleSubmit(onSubmit)}
-          className="space-y-8 w-full"
-        >
-          <div className="grid grid-cols-3 gap-8">
-            <FormField
-              control={form.control}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Name</FormLabel>
-                  <FormControl>
-                    <Input
-                      disabled={loading}
-                      placeholder="Store name"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+          <div className="space-y-2">
+            <Label htmlFor="confirm-name" className="leading-snug">{t('typeName', { name: store.name })}</Label>
+            <Input id="confirm-name" autoComplete="off" value={typed} onChange={(event) => setTyped(event.target.value)} />
           </div>
-          <Button disabled={loading} className="ml-auto" type="submit">
-            Save changes
-          </Button>
-        </form>
-      </Form>
-
-      <Separator />
-
-      <ApiAlert
-        title="NEXT_PUBLIC_API_URL"
-        variant="public"
-        description={`${origin}/api/${params.storeId}`}
-      />
-    </Fragment>
+        </ConfirmDialog>
+      </Section>
+    </>
   );
-};
+}

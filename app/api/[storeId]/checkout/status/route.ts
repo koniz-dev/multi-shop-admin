@@ -11,9 +11,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ storeId:
   }
   const reservation = await prismadb.checkoutReservation.findFirst({
     where: { storeId, stripeSessionId: sessionId },
-    select: { state: true, order: { select: { isPaid: true } } },
+    select: { state: true, order: { select: { id: true, isPaid: true, trackingToken: true } } },
   });
   if (!reservation) return new NextResponse('Session not found', { status: 404, headers });
   const status = reservation.order.isPaid ? 'paid' : reservation.state === 'RELEASED' ? 'closed' : 'pending';
-  return NextResponse.json({ status }, { headers });
+  const { id, isPaid, trackingToken } = reservation.order;
+  // Whoever holds the session ID paid for this order, so they may open it.
+  return NextResponse.json({ status, order: isPaid && trackingToken ? { id, key: trackingToken } : undefined }, { headers });
 }

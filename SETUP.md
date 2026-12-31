@@ -29,7 +29,7 @@ Nếu muốn thử Stripe cục bộ, cài Stripe CLI rồi chạy các lệnh s
 
 ```powershell
 stripe login
-stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired --forward-to http://localhost:3000/api/webhook
+stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,refund.created,refund.updated,refund.failed --forward-to http://localhost:3000/api/webhook
 ```
 
 Trong cửa sổ ở repo Admin, mở file cấu hình.
@@ -114,7 +114,7 @@ npx vercel@latest link
 
 - **Admin.** Dùng danh sách biến bước 3, với kết nối DB production, cặp key và user ID của Clerk production, `ADMIN_APP_URL=https://<domain-admin>` và `STOREFRONT_APP_URL=https://<domain-storefront>`. Cấu hình mạng MongoDB phải cho phép cả máy chạy Prisma và runtime Vercel truy cập DB. [IP allowlist Atlas](https://www.mongodb.com/docs/atlas/security/ip-access-list/)
 - **Gmail trên Admin.** Điền `GMAIL_ADDRESS` và `GMAIL_APP_PASSWORD` ở môi trường **Production**. Đặt App Password ở kiểu **Sensitive**. Nếu thiếu cấu hình hoặc Gmail từ chối gửi, yêu cầu và quyết định vẫn được lưu. Sau khi sửa cấu hình và deploy lại Admin, có thể gửi lại từ chi tiết yêu cầu trong Super Admin. [Biến Production của Admin](https://vercel.com/koniz/ecommerce-admin/settings/environment-variables)
-- **Stripe trên Admin.** Với app mới, tạo webhook trong Sandbox ở Stripe Workbench đến `https://<domain-admin>/api/webhook`, chọn bốn sự kiện trong lệnh `stripe listen` ở bước 3 và đặt signing secret của endpoint đó vào `STRIPE_WEBHOOK_SECRET`. Với app đang nhận tiền thật, dùng key và webhook Live hiện tại, kiểm tra endpoint đã chọn đủ bốn sự kiện. Endpoint cần truy cập HTTPS công khai để Stripe gửi webhook. [Stripe Webhooks](https://docs.stripe.com/webhooks)
+- **Stripe trên Admin.** Với app mới, tạo webhook trong Sandbox ở Stripe Workbench đến `https://<domain-admin>/api/webhook`, chọn bảy sự kiện trong lệnh `stripe listen` ở bước 3 và đặt signing secret của endpoint đó vào `STRIPE_WEBHOOK_SECRET`. Với app đang nhận tiền thật, dùng key và webhook Live hiện tại, kiểm tra endpoint đã chọn đủ bảy sự kiện. Endpoint cần truy cập HTTPS công khai để Stripe gửi webhook. [Stripe Webhooks](https://docs.stripe.com/webhooks)
 - **Storefront.** Đặt `STOREFRONT_API_URL=https://<domain-admin>/api`. Xem bước 7 nếu đang giữ tuyến cũ.
 
 Nếu database production khác database đã áp dụng schema ở bước 3, chạy các lệnh dưới đây từ repo Admin trong PowerShell 7. Dán đúng URI production khi được hỏi.
@@ -123,8 +123,12 @@ Nếu database production khác database đã áp dụng schema ở bước 3, c
 Set-Location 'C:\Users\koniz\Documents\workspace\koniz-dev\ecommerce-admin'
 $env:DATABASE_URL = Read-Host 'MongoDB production URI' -MaskInput
 npx prisma db push
+node scripts/backfill-search.mjs
+node scripts/backfill-search.mjs --apply
 Remove-Item Env:DATABASE_URL
 ```
+
+Hai lệnh `backfill-search` điền phần chữ dùng để tìm kiếm cho sản phẩm và đơn hàng cũ. Lệnh đầu chỉ đếm, lệnh sau mới ghi. Chạy lại nhiều lần vẫn an toàn.
 
 Deploy Admin trước. Đợi deployment **Ready** rồi mở `https://<domain-admin>/platform` và kiểm tra tài khoản Clerk production. Sau đó mới deploy storefront.
 

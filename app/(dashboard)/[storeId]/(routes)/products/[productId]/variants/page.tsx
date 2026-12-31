@@ -1,44 +1,7 @@
-import { requireManagedStore } from '@/lib/store-access';
-import { notFound } from 'next/navigation';
-import prismadb from '@/lib/prismadb';
-import { format } from 'date-fns';
-import { enUS } from 'date-fns/locale';
-import { VariantClient } from './components/client';
-import { VariantColumn } from './components/columns';
+import { redirect } from 'next/navigation';
 
-interface PageProps {
-  params: Promise<{ storeId: string; productId: string }>;
-}
-
-export default async function VariantsPage({ params }: PageProps) {
+// Variants are managed on the product page. Older links still work.
+export default async function VariantsPage({ params }: { params: Promise<{ storeId: string; productId: string }> }) {
   const { storeId, productId } = await params;
-  await requireManagedStore(storeId);
-
-  const product = await prismadb.product.findUnique({
-    where: { id: productId, storeId },
-  });
-  if (!product) notFound();
-
-  const variants = await prismadb.productVariant.findMany({
-    where: { productId, product: { storeId }, color: { storeId }, size: { storeId } },
-    include: { size: true, color: true },
-    orderBy: { createdAt: 'desc' },
-  });
-
-  const data: VariantColumn[] = variants.map((v) => ({
-    id: v.id,
-    sku: v.sku || '—',
-    price: `$${v.price.toFixed(2)}`,
-    stock: v.stock,
-    size: v.size?.label || '—',
-    color: v.color?.value || '—',
-    status: v.status,
-    created: format(v.createdAt, 'MMMM do, yyyy', { locale: enUS }),
-  }));
-
-  return (
-    <div className="flex flex-col p-8 space-y-4">
-      <VariantClient data={data} />
-    </div>
-  );
+  redirect(`/${storeId}/products/${productId}#variants`);
 }

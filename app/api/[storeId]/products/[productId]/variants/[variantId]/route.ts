@@ -1,4 +1,4 @@
-import { isMissingRecord } from '@/lib/prisma-errors';
+import { conflictResponse, isMissingRecord } from '@/lib/prisma-errors';
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { findManagedStore } from '@/lib/store-access';
@@ -108,6 +108,8 @@ export async function PATCH(
     return NextResponse.json(updated);
   } catch (error) {
     if (isMissingRecord(error)) return new NextResponse('Not found', { status: 404 });
+    const conflict = conflictResponse(error);
+    if (conflict) return conflict;
     console.log('[PRODUCT_VARIANT_PATCH]', error);
     return new NextResponse('Internal error', { status: 500 });
   }
@@ -134,6 +136,8 @@ export async function DELETE(
     return new NextResponse(null, { status: 204 });
   } catch (error) {
     if (isMissingRecord(error)) return new NextResponse('Not found', { status: 404 });
+    const conflict = conflictResponse(error);
+    if (conflict) return conflict;
     console.log('[PRODUCT_VARIANT_DELETE]', error);
     return new NextResponse('Internal error', { status: 500 });
   }

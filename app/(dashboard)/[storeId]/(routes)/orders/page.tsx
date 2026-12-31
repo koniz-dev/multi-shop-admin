@@ -1,62 +1,66 @@
-import { requireManagedStore } from '@/lib/store-access';
-import { format } from 'date-fns';
-import { enUS } from 'date-fns/locale';
+import type { Prisma } from '@prisma/client';
+import { getTranslations } from 'next-intl/server';
 
+import { PageHeader } from '@/components/page-header';
+import { orderStage, orderStages, orderTotal, stageWhere } from '@/lib/order-state';
 import prismadb from '@/lib/prismadb';
-import { formatter } from '@/lib/utils';
+import { hasWords, searchWords } from '@/lib/search';
+import { requireManagedStore } from '@/lib/store-access';
+import { lastPage, pageSize, readTable, type TableParams } from '@/lib/table-query';
+import { OrdersTable } from './components/table';
 
-import { OrderColumn } from './components/columns';
-import { OrderClient } from './components/client';
+export async function generateMetadata() {
+  return { title: (await getTranslations('orders'))('title') };
+}
 
-const OrdersPage = async (props: { params: Promise<{ storeId: string }> }) => {
-  const params = await props.params;
-  await requireManagedStore(params.storeId);
+export default async function OrdersPage({ params, searchParams }: {
+  params: Promise<{ storeId: string }>;
+  searchParams: TableParams;
+}) {
+  const { storeId } = await params;
+  await requireManagedStore(storeId);
+  const query = await readTable(searchParams, orderStages, ['createdAt', 'total'], 'createdAt');
+  const where: Prisma.OrderWhereInput = {
+    storeId, AND: [...hasWords(searchWords(query.q)), ...(query.status ? [stageWhere(query.status)] : [])],
+  };
+  const [t, total, all, ...stageCounts] = await Promise.all([
+    getTranslations('orders'),
+    prismadb.order.count({ where }),
+    prismadb.order.count({ where: { storeId } }),
+    ...orderStages.map((stage) => prismadb.order.count({ where: { storeId, ...stageWhere(stage) } })),
+  ]);
+  const page = lastPage(query.page, total);
   const orders = await prismadb.order.findMany({
-    where: {
-      storeId: params.storeId,
-    },
-    include: {
+    where,
+    orderBy: query.sort === 'total'
+      ? [{ checkout: { amount: query.direction } }, { id: 'desc' }]
+      : [{ createdAt: query.direction }, { id: 'desc' }],
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+    select: {
+      id: true, phone: true, address: true, isPaid: true, inventoryReview: true, fulfillment: true, refundState: true, customerName: true, createdAt: true,
       checkout: { select: { amount: true, state: true } },
       orderItems: {
-        where: { variant: { product: { storeId: params.storeId } } },
-        include: {
-          variant: {
-            include: {
-              product: true,
-            },
-          },
-        },
+        where: { variant: { product: { storeId } } },
+        select: { quantity: true, unitAmount: true, productName: true, variant: { select: { price: true, product: { select: { name: true } } } } },
       },
     },
-    orderBy: {
-      createdAt: 'desc',
-    },
   });
-
-  const formattedOrders: OrderColumn[] = orders.map((order) => ({
-    id: order.id,
-    phone: order.phone,
-    address: order.address,
-    products: order.orderItems
-      .map((oi) => oi.productName ?? oi.variant?.product.name ?? '—')
-      .join(', '),
-    totalPrice: formatter.format(
-      order.checkout ? order.checkout.amount / 100 : order.orderItems.reduce((sum, oi) => {
-        const price = oi.variant?.price ?? 0;
-        return sum + price * oi.quantity;
-      }, 0),
-    ),
-    status: order.inventoryReview ? 'Inventory review' : order.isPaid ? 'Paid' : order.checkout?.state === 'RELEASED' ? 'Closed' : 'Pending',
-    created: format(order.createdAt, 'MMMM do, yyyy', { locale: enUS }),
-  }));
-
+  const counts = Object.fromEntries(orderStages.map((stage, index) => [stage, stageCounts[index]]));
   return (
-    <div className="flex flex-col">
-      <div className="flex-1 space-y-4 p-8 pt-6">
-        <OrderClient data={formattedOrders} />
-      </div>
+    <div className="space-y-6">
+      <PageHeader title={t('title')} description={t('description')} />
+      <OrdersTable state={{ ...query, page, pageSize, total, counts: { ...counts, all } }} data={orders.map((order) => ({
+        id: order.id,
+        customer: order.customerName ?? '',
+        phone: order.phone,
+        address: order.address,
+        createdAt: order.createdAt,
+        total: orderTotal(order),
+        stage: orderStage(order),
+        units: order.orderItems.reduce((sum, item) => sum + item.quantity, 0),
+        products: order.orderItems.map((item) => item.productName ?? item.variant.product.name).join(', '),
+      }))} />
     </div>
   );
-};
-
-export default OrdersPage;
+}

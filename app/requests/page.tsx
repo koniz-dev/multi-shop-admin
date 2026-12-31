@@ -1,26 +1,25 @@
-import { UserButton } from '@clerk/nextjs';
 import { auth } from '@clerk/nextjs/server';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { ArrowRight, Clock, Inbox } from 'lucide-react';
+import { getFormatter, getTranslations } from 'next-intl/server';
 
+import { EmptyState } from '@/components/empty-state';
+import { PageHeader } from '@/components/page-header';
+import { Section } from '@/components/section';
+import { SimpleHeader } from '@/components/simple-header';
+import { StatusBadge, requestTone } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { listOwnedWorkspaces } from '@/lib/access-requests';
 import prismadb from '@/lib/prismadb';
 import { manageableStores } from '@/lib/store-access';
-import { submitAccessRequest } from './actions';
+import { RequestForm } from './request-form';
 
-const notices: Record<string, string> = {
-  submitted: 'Đã nhận yêu cầu. Bạn có thể theo dõi kết quả tại đây.',
-  pending: 'Bạn đang có một yêu cầu chờ duyệt.',
-  'slow-down': 'Vui lòng đợi ít nhất một phút giữa hai lần gửi yêu cầu.',
-  'workspace-required': 'Hãy chọn workspace bạn sở hữu hoặc nhập tên workspace cho shop đầu tiên.',
-  'verify-email': 'Hãy xác minh địa chỉ email chính trong tài khoản trước khi gửi.',
-  invalid: 'Hãy kiểm tra loại yêu cầu và tên (từ 2 đến 100 ký tự).',
-  error: 'Chưa thể lưu yêu cầu. Vui lòng thử lại.',
-};
+const notices = ['submitted', 'pending', 'slow-down', 'workspace-required', 'verify-email', 'invalid', 'error'] as const;
 
-const statuses = { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối' };
+export async function generateMetadata() {
+  return { title: (await getTranslations('requests'))('title') };
+}
 
 export default async function RequestsPage({ searchParams }: {
   searchParams: Promise<{ notice?: string }>;
@@ -28,7 +27,9 @@ export default async function RequestsPage({ searchParams }: {
   const { userId } = await auth();
   if (!userId) redirect('/sign-in');
 
-  const [{ notice }, workspaces, store, requests] = await Promise.all([
+  const [t, format, { notice }, workspaces, store, requests] = await Promise.all([
+    getTranslations('requests'),
+    getFormatter(),
     searchParams,
     listOwnedWorkspaces(userId),
     prismadb.store.findFirst({ where: manageableStores(userId), select: { id: true } }),
@@ -39,72 +40,52 @@ export default async function RequestsPage({ searchParams }: {
       take: 20,
     }),
   ]);
-  const pending = requests.some((request) => request.status === 'PENDING');
-  const message = notice && Object.hasOwn(notices, notice) ? notices[notice] : null;
+  const pending = requests.find((request) => request.status === 'PENDING');
+  const message = notices.find((item) => item === notice);
+  const good = message === 'submitted';
 
   return (
-    <main className="mx-auto max-w-4xl space-y-8 px-4 py-8" lang="vi">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold">Đăng ký workspace hoặc shop</h1>
-        <UserButton />
-      </header>
-      {store && <Link className="inline-block underline" href={`/${store.id}`}>Về quản trị shop</Link>}
-      {message && <p role="status" className="rounded-md border p-3">{message}</p>}
-      {pending ? <p>Yêu cầu của bạn đang chờ Super Admin duyệt.</p> : (
-        <div className="grid gap-4 md:grid-cols-2">
-          <form action={submitAccessRequest} className="space-y-4 rounded-md border p-4">
-            <input type="hidden" name="kind" value="WORKSPACE" />
-            <h2 className="text-lg font-semibold">Mở workspace</h2>
-            <label className="block space-y-1">
-              <span>Tên workspace</span>
-              <Input name="name" required minLength={2} maxLength={100} />
-            </label>
-            <Button type="submit">Gửi yêu cầu workspace</Button>
-          </form>
-          <form action={submitAccessRequest} className="space-y-4 rounded-md border p-4">
-            <input type="hidden" name="kind" value="SHOP" />
-            <h2 className="text-lg font-semibold">Mở shop</h2>
-            <label className="block space-y-1">
-              <span>Tên shop</span>
-              <Input name="name" required minLength={2} maxLength={100} />
-            </label>
-            {workspaces.length ? (
-              <label className="block space-y-1">
-                <span>Workspace</span>
-                <select name="workspaceId" required className="block w-full rounded-md border bg-background p-2 text-sm">
-                  <option value="">Chọn workspace</option>
-                  {workspaces.map((workspace) => (
-                    <option key={workspace.id} value={workspace.id}>{workspace.name}</option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <label className="block space-y-1">
-                <span>Tên workspace cho shop đầu tiên</span>
-                <Input name="workspaceName" required minLength={2} maxLength={100} />
-              </label>
-            )}
-            <Button type="submit">Gửi yêu cầu shop</Button>
-          </form>
-        </div>
-      )}
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold">Yêu cầu gần đây</h2>
-        {requests.length === 0 ? <p>Chưa có yêu cầu.</p> : (
-          <ul className="divide-y rounded-md border">
-            {requests.map((request) => (
-              <li key={request.id} className="space-y-1 p-3">
-                <p className="font-medium">{request.kind === 'SHOP' ? 'Shop' : 'Workspace'} · {request.name}</p>
-                <p className="text-sm">{statuses[request.status]}</p>
-                {request.decision?.reason && <p className="text-sm">{request.decision.reason}</p>}
-                {request.status === 'APPROVED' && request.createdStoreId && (
-                  <Link href={`/${request.createdStoreId}`} className="text-sm underline">Quản trị shop</Link>
-                )}
-              </li>
-            ))}
-          </ul>
+    <>
+      <SimpleHeader />
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+        <PageHeader title={t('title')} description={t('description')}>
+          {store && <Button asChild variant="outline"><Link href={`/${store.id}`}>{t('toDashboard')}<ArrowRight /></Link></Button>}
+        </PageHeader>
+        {message && (
+          <p role="status" className={`rounded-xl border p-4 text-sm ${good ? 'border-success/40 bg-success/5' : 'border-warning/50 bg-warning/5'}`}>
+            {t(`notices.${message}`)}
+          </p>
         )}
-      </section>
-    </main>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          {pending ? (
+            <Section>
+              <EmptyState icon={<Clock />} title={t('waitingTitle', { name: pending.name })}
+                description={t('waitingHint', { date: format.dateTime(pending.createdAt, { dateStyle: 'medium', timeStyle: 'short' }) })} />
+            </Section>
+          ) : <Section title={t('formTitle')}><RequestForm workspaces={workspaces.map(({ id, name }) => ({ id, name }))} /></Section>}
+          <Section title={t('history')}>
+            {requests.length === 0 ? <EmptyState icon={<Inbox />} title={t('emptyTitle')} description={t('emptyHint')} /> : (
+              <ul className="-my-3 divide-y">
+                {requests.map((request) => (
+                  <li key={request.id} className="space-y-1.5 py-3 text-sm">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="min-w-0 font-medium [overflow-wrap:anywhere]">{request.name}</p>
+                      <StatusBadge tone={requestTone[request.status]}>{t(`statuses.${request.status}`)}</StatusBadge>
+                    </div>
+                    <p className="text-muted-foreground">{t(`kinds.${request.kind}`)} · {format.dateTime(request.createdAt, { dateStyle: 'medium' })}</p>
+                    {request.decision?.reason && <p className="[overflow-wrap:anywhere]">{t('reason', { reason: request.decision.reason })}</p>}
+                    {request.status === 'APPROVED' && request.createdStoreId && (
+                      <Link href={`/${request.createdStoreId}`} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                        {t('manage')}<ArrowRight className="size-3.5" />
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </div>
+      </main>
+    </>
   );
 }

@@ -1,131 +1,55 @@
 'use client';
 
-import { useState } from 'react';
+import { type ReactNode, useDeferredValue, useMemo, useState } from 'react';
 import {
-  ColumnDef,
-  ColumnFiltersState,
-  flexRender,
+  type ColumnDef,
+  type SortingState,
   getCoreRowModel,
-  getFilteredRowModel,
   getPaginationRowModel,
+  getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table';
 
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { TableGrid, TablePager, TableToolbar } from '@/components/ui/table-parts';
+import { normalizeText } from '@/lib/search';
 
-interface DataTableProps<TData, TValue> {
-  columns: ColumnDef<TData, TValue>[];
-  data: TData[];
-  searchKey: string;
-}
-
-export function DataTable<TData, TValue>({
-  columns,
-  data,
-  searchKey,
-}: DataTableProps<TData, TValue>) {
-  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+/** For short lists that are already in the browser. Long ones use ServerTable. */
+export function DataTable<T extends { id: string }>({ columns, data, searchText, searchLabel, empty }: {
+  columns: ColumnDef<T>[];
+  data: T[];
+  searchText?: (row: T) => string;
+  searchLabel?: string;
+  empty: ReactNode;
+}) {
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [query, setQuery] = useState('');
+  const needle = useDeferredValue(normalizeText(query));
+  const rows = useMemo(
+    () => data.filter((row) => !needle || normalizeText(searchText?.(row) ?? '').includes(needle)),
+    [data, needle, searchText],
+  );
   const table = useReactTable({
-    data,
+    data: rows,
     columns,
+    getRowId: (row) => row.id,
     getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
-    onColumnFiltersChange: setColumnFilters,
-    getFilteredRowModel: getFilteredRowModel(),
-    state: {
-      columnFilters,
-    },
+    onSortingChange: setSorting,
+    state: { sorting },
+    initialState: { pagination: { pageSize: 20 } },
   });
 
+  if (!data.length) return <div className="rounded-xl border bg-card">{empty}</div>;
+
+  const { pageIndex, pageSize } = table.getState().pagination;
   return (
-    <div>
-      <div className="flex items-center py-4">
-        <Input
-          placeholder="Search"
-          value={(table.getColumn(searchKey)?.getFilterValue() as string) ?? ''}
-          onChange={(event) =>
-            table.getColumn(searchKey)?.setFilterValue(event.target.value)
-          }
-          className="max-w-sm"
-        />
-      </div>
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => {
-                  return (
-                    <TableHead key={header.id}>
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext(),
-                          )}
-                    </TableHead>
-                  );
-                })}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows?.length ? (
-              table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  data-state={row.getIsSelected() && 'selected'}
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext(),
-                      )}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="h-24 text-center"
-                >
-                  No results.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
-      <div className="flex items-center justify-end space-x-2 py-4">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => table.previousPage()}
-          disabled={!table.getCanPreviousPage()}
-        >
-          Previous
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => table.nextPage()}
-          disabled={!table.getCanNextPage()}
-        >
-          Next
-        </Button>
-      </div>
+    <div className="overflow-hidden rounded-xl border bg-card">
+      <TableToolbar search={searchText && {
+        label: searchLabel, value: query, onChange: (value) => { setQuery(value); table.setPageIndex(0); },
+      }} />
+      <TableGrid table={table} onClear={() => setQuery('')} />
+      <TablePager page={pageIndex} pageSize={pageSize} total={rows.length} onChange={table.setPageIndex} />
     </div>
   );
 }

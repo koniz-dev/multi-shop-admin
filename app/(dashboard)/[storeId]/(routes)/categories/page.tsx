@@ -1,47 +1,36 @@
-import { requireManagedStore } from '@/lib/store-access';
-import { format } from 'date-fns';
-import { enUS } from 'date-fns/locale';
+import Link from 'next/link';
+import { Plus } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
 
+import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
 import prismadb from '@/lib/prismadb';
+import { requireManagedStore } from '@/lib/store-access';
+import { CategoriesTable } from './components/table';
 
-import { CategoryColumn } from './components/columns';
-import { CategoriesClient } from './components/client';
-
-interface PageProps {
-  params: Promise<{ storeId: string }>;
+export async function generateMetadata() {
+  return { title: (await getTranslations('categories'))('title') };
 }
 
-const CategoriesPage = async (props: PageProps) => {
-  const { storeId } = await props.params;
+export default async function CategoriesPage({ params }: { params: Promise<{ storeId: string }> }) {
+  const { storeId } = await params;
   await requireManagedStore(storeId);
-
-  const categories = await prismadb.category.findMany({
-    where: {
-      storeId,
-      billboard: { storeId },
-    },
-    include: {
-      billboard: true,
-    },
-    orderBy: {
-      createdAt: 'desc',
-    },
-  });
-
-  const formattedCategories: CategoryColumn[] = categories.map((item) => ({
-    id: item.id,
-    name: item.name,
-    billboardLabel: item.billboard.label,
-    createdAt: format(item.createdAt, 'MMMM do, yyyy', { locale: enUS }),
-  }));
-
+  const [t, categories] = await Promise.all([
+    getTranslations('categories'),
+    prismadb.category.findMany({
+      where: { storeId, billboard: { storeId } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, name: true, createdAt: true, billboard: { select: { label: true, imageUrl: true } }, _count: { select: { products: true } } },
+    }),
+  ]);
   return (
-    <div className="flex flex-col">
-      <div className="flex-1 space-y-4 p-8 pt-6">
-        <CategoriesClient data={formattedCategories} />
-      </div>
+    <div className="space-y-6">
+      <PageHeader title={t('title')} description={t('description')}>
+        <Button asChild><Link href={`/${storeId}/categories/new`}><Plus />{t('add')}</Link></Button>
+      </PageHeader>
+      <CategoriesTable data={categories.map(({ _count, billboard, ...item }) => ({
+        ...item, products: _count.products, banner: billboard.label, imageUrl: billboard.imageUrl,
+      }))} />
     </div>
   );
-};
-
-export default CategoriesPage;
+}

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { conflictResponse } from '@/lib/prisma-errors';
 import { auth } from '@clerk/nextjs/server';
 
 import { manageableStores } from '@/lib/store-access';
@@ -37,6 +38,8 @@ export async function PATCH(req: Request, props: { params: Promise<{ storeId: st
     if (!store.count) return new NextResponse('Not found', { status: 404 });
     return NextResponse.json(store);
   } catch (error) {
+    const conflict = conflictResponse(error);
+    if (conflict) return conflict;
     console.log('[STORE_PATCH]', error);
     return new NextResponse('Internal error', { status: 500 });
   }
@@ -65,6 +68,8 @@ export async function DELETE(req: Request, props: { params: Promise<{ storeId: s
     if (!store.count) return new NextResponse('Not found', { status: 404 });
     return NextResponse.json(store);
   } catch (error) {
+    const conflict = conflictResponse(error);
+    if (conflict) return conflict;
     console.log('[STORE_DELETE]', error);
     return new NextResponse('Internal error', { status: 500 });
   }

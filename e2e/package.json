@@ -1,0 +1,14 @@
+{
+  "name": "ecommerce-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "report": "playwright show-report results/report"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "mongodb-memory-server-core": "^12.1.0"
+  }
+}

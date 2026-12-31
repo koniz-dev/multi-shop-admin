@@ -1,179 +1,78 @@
 'use client';
 
-import * as z from 'zod';
 import axios from 'axios';
-import { Fragment, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
-import { toast } from 'react-hot-toast';
-import { Trash } from 'lucide-react';
-import { Billboard } from '@prisma/client';
-import { useParams, useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { useForm, useWatch } from 'react-hook-form';
+import * as z from 'zod';
 
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import { Separator } from '@/components/ui/separator';
-import { Heading } from '@/components/ui/heading';
-import { AlertModal } from '@/components/modals/alert-modal';
+import { FormActions } from '@/components/form-actions';
+import { Section } from '@/components/section';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import ImageUpload from '@/components/ui/image-upload';
+import { Input } from '@/components/ui/input';
+import { useMutation } from '@/hooks/use-mutation';
 
-const formSchema = z.object({
-  label: z.string().min(1),
-  imageUrl: z.string().min(1),
-});
+interface Values { label: string; imageUrl: string }
 
-type BillboardFormValues = z.infer<typeof formSchema>;
-
-interface BillboardFormProps {
-  initialData: Billboard | null;
-}
-
-export const BillboardForm: React.FC<BillboardFormProps> = ({
-  initialData,
-}) => {
-  const params = useParams();
-  const router = useRouter();
-
-  const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-
-  const title = initialData ? 'Edit billboard' : 'Create billboard';
-  const description = initialData ? 'Edit a billboard.' : 'Add a new billboard';
-  const toastMessage = initialData
-    ? 'Billboard updated.'
-    : 'Billboard created.';
-  const action = initialData ? 'Save changes' : 'Create';
-
-  const form = useForm<BillboardFormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: initialData || {
-      label: '',
-      imageUrl: '',
-    },
+export function BillboardForm({ storeId, initialData }: { storeId: string; initialData: (Values & { id: string }) | null }) {
+  const t = useTranslations('billboards');
+  const common = useTranslations('common');
+  const v = useTranslations('validation');
+  const { pending, run } = useMutation();
+  const form = useForm<Values>({
+    resolver: zodResolver(z.object({
+      label: z.string().trim().min(1, v('required')),
+      imageUrl: z.string().min(1, v('image')),
+    })),
+    defaultValues: { label: initialData?.label ?? '', imageUrl: initialData?.imageUrl ?? '' },
   });
-
-  const onSubmit = async (data: BillboardFormValues) => {
-    try {
-      setLoading(true);
-      if (initialData) {
-        await axios.patch(
-          `/api/${params.storeId}/billboards/${params.billboardId}`,
-          data,
-        );
-      } else {
-        await axios.post(`/api/${params.storeId}/billboards`, data);
-      }
-      router.refresh();
-      router.push(`/${params.storeId}/billboards`);
-      toast.success(toastMessage);
-    } catch {
-      toast.error('Something went wrong.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const onDelete = async () => {
-    try {
-      setLoading(true);
-      await axios.delete(
-        `/api/${params.storeId}/billboards/${params.billboardId}`,
-      );
-      router.refresh();
-      router.push(`/${params.storeId}/billboards`);
-      toast.success('Billboard deleted.');
-    } catch {
-      toast.error(
-        'Make sure you removed all categories using this billboard first.',
-      );
-    } finally {
-      setLoading(false);
-      setOpen(false);
-    }
-  };
+  const [label, imageUrl] = useWatch({ control: form.control, name: ['label', 'imageUrl'] });
+  const list = `/${storeId}/billboards`;
+  const endpoint = `/api${list}`;
 
   return (
-    <Fragment>
-      <AlertModal
-        isOpen={open}
-        onClose={() => setOpen(false)}
-        onConfirm={onDelete}
-        loading={loading}
-      />
-
-      <div className="flex items-center justify-between">
-        <Heading title={title} description={description} />
-        {initialData && (
-          <Button
-            disabled={loading}
-            variant="destructive"
-            size="sm"
-            onClick={() => setOpen(true)}
-          >
-            <Trash className="h-4 w-4" />
-          </Button>
-        )}
-      </div>
-
-      <Separator />
-
-      <Form {...form}>
-        <form
-          onSubmit={form.handleSubmit(onSubmit)}
-          className="space-y-8 w-full"
-        >
-          <FormField
-            control={form.control}
-            name="imageUrl"
-            render={({ field }) => (
+    <Form {...form}>
+      <form
+        noValidate
+        className="space-y-6"
+        onSubmit={form.handleSubmit((data) => run(
+          () => initialData ? axios.patch(`${endpoint}/${initialData.id}`, data) : axios.post(endpoint, data),
+          { success: common('saved'), redirectTo: list },
+        ))}
+      >
+        <Section>
+          <div className="space-y-6">
+            <FormField control={form.control} name="imageUrl" render={({ field }) => (
               <FormItem>
-                <FormLabel>Background image</FormLabel>
+                <FormLabel>{t('image')}</FormLabel>
                 <FormControl>
-                  <ImageUpload
-                    value={field.value ? [field.value] : []}
-                    disabled={loading}
-                    onChange={(url: string) => field.onChange(url)}
-                    onRemove={() => field.onChange('')}
-                  />
+                  <ImageUpload wide disabled={pending} value={field.value ? [field.value] : []} onChange={field.onChange} onRemove={() => field.onChange('')} />
                 </FormControl>
+                <FormDescription>{t('imageHint')}</FormDescription>
                 <FormMessage />
               </FormItem>
-            )}
-          />
-
-          <div className="md:grid md:grid-cols-3 gap-8">
-            <FormField
-              control={form.control}
-              name="label"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Label</FormLabel>
-                  <FormControl>
-                    <Input
-                      disabled={loading}
-                      placeholder="Billboard label"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            )} />
+            <FormField control={form.control} name="label" render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('label')}</FormLabel>
+                <FormControl><Input disabled={pending} placeholder={t('labelPlaceholder')} {...field} /></FormControl>
+                <FormDescription>{t('labelHint')}</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )} />
           </div>
-
-          <Button disabled={loading} className="ml-auto" type="submit">
-            {action}
-          </Button>
-        </form>
-      </Form>
-    </Fragment>
+        </Section>
+        {imageUrl && (
+          <Section title={common('preview')}>
+            <div className="relative flex aspect-[12/5] items-end overflow-hidden rounded-lg bg-cover bg-center" style={{ backgroundImage: `url(${JSON.stringify(imageUrl)})` }}>
+              <p className="w-full bg-linear-to-t from-black/70 to-transparent p-5 pt-14 text-xl font-semibold text-white sm:text-2xl">{label}</p>
+            </div>
+          </Section>
+        )}
+        <FormActions pending={pending} submit={initialData ? common('save') : t('add')} cancelHref={list}
+          remove={initialData ? { name: initialData.label, endpoint: `${endpoint}/${initialData.id}`, inUse: t('inUse'), redirectTo: list } : undefined} />
+      </form>
+    </Form>
   );
-};
+}

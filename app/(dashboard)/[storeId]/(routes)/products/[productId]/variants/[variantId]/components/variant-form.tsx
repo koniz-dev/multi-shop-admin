@@ -1,343 +1,183 @@
 'use client';
 
-import * as z from 'zod';
 import axios from 'axios';
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Heading } from '@/components/ui/heading';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
+import { Wand2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { useForm, useWatch } from 'react-hook-form';
+import * as z from 'zod';
+
+import { FormActions } from '@/components/form-actions';
+import { Section } from '@/components/section';
+import { Swatch } from '@/components/swatch';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import ImageUpload from '@/components/ui/image-upload';
-import { AlertModal } from '@/components/modals/alert-modal';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useMutation } from '@/hooks/use-mutation';
 
-import { Trash } from 'lucide-react';
+const statuses = ['active', 'disabled', 'discontinued'] as const;
 
-import { toast } from 'react-hot-toast';
-import { useParams, useRouter } from 'next/navigation';
-import { Color, Size } from '@prisma/client';
-
-const formSchema = z.object({
-  images: z
-    .array(z.object({ url: z.string().url() }))
-    .optional()
-    .default([]),
-  sku: z.string().optional(),
-  price: z.coerce.number().min(0),
-  stock: z.coerce.number().min(0),
-  sizeId: z.string().min(1),
-  colorId: z.string().min(1),
-  status: z.enum(['active', 'disabled', 'discontinued']).default('active'),
-});
-
-type VariantFormValues = z.input<typeof formSchema>;
-
-interface VariantFormProps {
-  initialData: any;
-  productId: string;
-  colors: Color[];
-  sizes: Size[];
+interface Values {
+  images: { url: string }[];
+  sku: string;
+  price: string;
+  stock: string;
+  sizeId: string;
+  colorId: string;
+  status: (typeof statuses)[number];
 }
 
-export function VariantForm({
-  initialData,
-  productId,
-  sizes,
-  colors,
-}: VariantFormProps) {
-  const { storeId, variantId } = useParams();
-  const router = useRouter();
+const skuPart = (value: string) =>
+  value.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/gi, 'd').toUpperCase().replace(/[^A-Z\d]+/g, '-').replace(/^-|-$/g, '');
 
-  const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-
-  const form = useForm<VariantFormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: initialData || {
-      images: [],
-      sku: '',
-      price: 0,
-      stock: 0,
-      sizeId: '',
-      colorId: '',
-      status: 'active',
-    },
+export function VariantForm({ storeId, product, variant, initialValues, sizes, colors, taken }: {
+  storeId: string;
+  product: { id: string; name: string };
+  variant: { id: string; name: string } | null;
+  initialValues: Values | null;
+  sizes: { id: string; label: string }[];
+  colors: { id: string; name: string; value: string }[];
+  taken: string[];
+}) {
+  const t = useTranslations('variants');
+  const common = useTranslations('common');
+  const v = useTranslations('validation');
+  const { pending, run } = useMutation();
+  const form = useForm<Values>({
+    resolver: zodResolver(z.object({
+      images: z.array(z.object({ url: z.string().url() })).min(1, v('image')),
+      // The database allows only one variant without a SKU, so every variant needs one.
+      sku: z.string().trim().min(1, v('required')).max(80, v('max', { count: 80 })),
+      price: z.string().trim().regex(/^\d{1,6}(?:\.\d{1,2})?$/, v('price')),
+      stock: z.string().trim().regex(/^\d{1,7}$/, v('wholeNumber')),
+      sizeId: z.string().min(1, v('choose')),
+      colorId: z.string().min(1, v('choose')),
+      status: z.enum(statuses),
+    }).refine(({ colorId, sizeId }) => !colorId || !sizeId || !taken.includes(`${colorId}:${sizeId}`), {
+      path: ['sizeId'], message: t('duplicateOption'),
+    })),
+    defaultValues: initialValues ?? { images: [], sku: '', price: '', stock: '', sizeId: '', colorId: '', status: 'active' },
   });
+  const [colorId, sizeId] = useWatch({ control: form.control, name: ['colorId', 'sizeId'] });
+  const color = colors.find((item) => item.id === colorId);
+  const size = sizes.find((item) => item.id === sizeId);
+  const productHref = `/${storeId}/products/${product.id}`;
+  const endpoint = `/api${productHref}/variants`;
 
-  const onSubmit = async (data: VariantFormValues) => {
-    setLoading(true);
-    try {
-      if (initialData) {
-        await axios.patch(
-          `/api/${storeId}/products/${productId}/variants/${variantId}`,
-          data,
-        );
-        toast.success('Variant updated');
-      } else {
-        await axios.post(
-          `/api/${storeId}/products/${productId}/variants`,
-          data,
-        );
-        toast.success('Variant created');
-      }
-      router.refresh();
-      router.push(`/${storeId}/products/${productId}/variants`);
-    } catch {
-      toast.error('Something went wrong');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const onDelete = async () => {
-    try {
-      setLoading(true);
-      await axios.delete(
-        `/api/${storeId}/products/${productId}/variants/${variantId}`,
-      );
-      router.refresh();
-      router.push(`/${storeId}/products/${productId}/variants/${variantId}`);
-      toast.success('Product deleted.');
-    } catch {
-      toast.error('Something went wrong.');
-    } finally {
-      setLoading(false);
-      setOpen(false);
-    }
-  };
+  function suggestSku() {
+    if (!color || !size) return;
+    const name = skuPart(product.name).slice(0, 30).replace(/-$/, '');
+    // SKUs are unique across every shop, so include part of the product ID.
+    const sku = [name, skuPart(color.name), skuPart(size.label), product.id.slice(-4).toUpperCase()].filter(Boolean).join('-');
+    form.setValue('sku', sku, { shouldValidate: true, shouldDirty: true });
+  }
 
   return (
-    <>
-      <AlertModal
-        isOpen={open}
-        onClose={() => setOpen(false)}
-        onConfirm={onDelete}
-        loading={loading}
-      />
-
-      <div className="flex items-center justify-between">
-        <Heading
-          title={initialData ? 'Edit Variant' : 'New Variant'}
-          description="Set price, stock and options"
-        />
-        {initialData && (
-          <Button
-            disabled={loading}
-            variant="destructive"
-            size="sm"
-            onClick={() => setOpen(true)}
-          >
-            <Trash className="h-4 w-4" />
-          </Button>
-        )}
-      </div>
-
-      <Separator className="my-4" />
-
-      <Form {...form}>
-        <form
-          onSubmit={form.handleSubmit(onSubmit)}
-          className="space-y-8 w-full"
-        >
-          <FormField
-            control={form.control}
-            name="images"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Images</FormLabel>
-                <FormControl>
-                  <ImageUpload
-                    value={(field.value || []).map((image) => image.url)}
-                    disabled={loading}
-                    onChange={(url) => {
-                      const newValue = [
-                        ...(form.getValues('images') || []),
-                        { url },
-                      ];
-                      field.onChange(newValue);
-                    }}
-                    onRemove={(url) =>
-                      field.onChange([
-                        ...(field.value || []).filter(
-                          (current) => current.url !== url,
-                        ),
-                      ])
-                    }
-                  />
-                </FormControl>
+    <Form {...form}>
+      <form
+        noValidate
+        className="space-y-6"
+        onSubmit={form.handleSubmit((values) => {
+          const data = { ...values, price: Number(values.price), stock: Number(values.stock) };
+          return run(
+            () => variant ? axios.patch(`${endpoint}/${variant.id}`, data) : axios.post(endpoint, data),
+            { success: common('saved'), conflict: t('conflict'), redirectTo: productHref },
+          );
+        })}
+      >
+        <Section title={t('images')} description={t('imagesHint')}>
+          <FormField control={form.control} name="images" render={({ field }) => (
+            <FormItem>
+              <FormLabel className="sr-only">{t('images')}</FormLabel>
+              <FormControl>
+                <ImageUpload
+                  multiple
+                  disabled={pending}
+                  value={field.value.map(({ url }) => url)}
+                  onChange={(url) => form.setValue('images', [...form.getValues('images'), { url }], { shouldValidate: true, shouldDirty: true })}
+                  onRemove={(url) => form.setValue('images', form.getValues('images').filter((image) => image.url !== url), { shouldDirty: true })}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )} />
+        </Section>
+        <Section title={t('option')}>
+          <div className="grid gap-6 sm:grid-cols-2">
+            <FormField control={form.control} name="colorId" render={({ field }) => (
+              <FormItem className="content-start">
+                <FormLabel>{t('color')}</FormLabel>
+                <Select disabled={pending} value={field.value} onValueChange={field.onChange}>
+                  <FormControl><SelectTrigger className="w-full"><SelectValue placeholder={t('chooseColor')} /></SelectTrigger></FormControl>
+                  <SelectContent>
+                    {colors.map((item) => <SelectItem key={item.id} value={item.id}><Swatch value={item.value} />{item.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
                 <FormMessage />
               </FormItem>
-            )}
-          />
-
-          <div className="md:grid md:grid-cols-3 gap-8">
-            <FormField
-              name="sku"
-              control={form.control}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>SKU</FormLabel>
-                  <FormControl>
-                    <Input {...field} disabled={loading} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              name="price"
-              control={form.control}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Price</FormLabel>
-                  <FormControl>
-                    <Input type="number" {...field} disabled={loading} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              name="stock"
-              control={form.control}
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Stock</FormLabel>
-                  <FormControl>
-                    <Input type="number" {...field} disabled={loading} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="sizeId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Size</FormLabel>
-                  <Select
-                    disabled={loading}
-                    onValueChange={field.onChange}
-                    value={field.value}
-                    defaultValue={field.value}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue
-                          defaultValue={field.value}
-                          placeholder="Select a size"
-                        />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {sizes.map((size) => (
-                        <SelectItem key={size.id} value={size.id}>
-                          {size.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="colorId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Color</FormLabel>
-                  <Select
-                    disabled={loading}
-                    onValueChange={field.onChange}
-                    value={field.value}
-                    defaultValue={field.value}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue
-                          defaultValue={field.value}
-                          placeholder="Select a color"
-                        />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {colors.map((color) => (
-                        <SelectItem key={color.id} value={color.id}>
-                          <div className="flex items-center gap-x-4">
-                            <div
-                              className="border p-3 rounded-full"
-                              style={{ backgroundColor: color.value }}
-                            />
-
-                            <span>{color.name}</span>
-                          </div>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="status"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Status</FormLabel>
-                  <Select
-                    disabled={loading}
-                    onValueChange={field.onChange}
-                    value={field.value}
-                    defaultValue={field.value}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue
-                          defaultValue={field.value}
-                          placeholder="Select status"
-                        />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="active">Active</SelectItem>
-                      <SelectItem value="disabled">Disabled</SelectItem>
-                      <SelectItem value="discontinued">Discontinued</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            )} />
+            <FormField control={form.control} name="sizeId" render={({ field }) => (
+              <FormItem className="content-start">
+                <FormLabel>{t('size')}</FormLabel>
+                <Select disabled={pending} value={field.value} onValueChange={field.onChange}>
+                  <FormControl><SelectTrigger className="w-full"><SelectValue placeholder={t('chooseSize')} /></SelectTrigger></FormControl>
+                  <SelectContent>
+                    {sizes.map((item) => <SelectItem key={item.id} value={item.id}>{item.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )} />
           </div>
-
-          <Button type="submit" disabled={loading}>
-            Save Variant
-          </Button>
-        </form>
-      </Form>
-    </>
+        </Section>
+        <Section title={t('selling')}>
+          <div className="grid gap-6 sm:grid-cols-2">
+            <FormField control={form.control} name="price" render={({ field }) => (
+              <FormItem className="content-start">
+                <FormLabel>{t('priceUsd')}</FormLabel>
+                <FormControl><Input inputMode="decimal" disabled={pending} placeholder="24.90" {...field} /></FormControl>
+                <FormDescription>{t('priceHint')}</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="stock" render={({ field }) => (
+              <FormItem className="content-start">
+                <FormLabel>{t('stock')}</FormLabel>
+                <FormControl><Input inputMode="numeric" disabled={pending} placeholder="20" {...field} /></FormControl>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="sku" render={({ field }) => (
+              <FormItem className="content-start">
+                <FormLabel>SKU</FormLabel>
+                <div className="flex gap-2">
+                  <FormControl><Input disabled={pending} autoComplete="off" className="font-mono" {...field} /></FormControl>
+                  <Button type="button" variant="outline" disabled={pending || !color || !size} onClick={suggestSku}><Wand2 />{t('suggest')}</Button>
+                </div>
+                <FormDescription>{t('skuHint')}</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )} />
+            <FormField control={form.control} name="status" render={({ field }) => (
+              <FormItem className="content-start">
+                <FormLabel>{common('status')}</FormLabel>
+                <Select disabled={pending} value={field.value} onValueChange={field.onChange}>
+                  <FormControl><SelectTrigger className="w-full"><SelectValue /></SelectTrigger></FormControl>
+                  <SelectContent>
+                    {statuses.map((status) => <SelectItem key={status} value={status}>{t(`statuses.${status}`)}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <FormDescription>{t(`statusHints.${field.value}`)}</FormDescription>
+                <FormMessage />
+              </FormItem>
+            )} />
+          </div>
+        </Section>
+        <FormActions pending={pending} submit={variant ? common('save') : t('add')} cancelHref={productHref}
+          remove={variant ? { name: variant.name, endpoint: `${endpoint}/${variant.id}`, inUse: t('inUse'), redirectTo: productHref } : undefined} />
+      </form>
+    </Form>
   );
 }

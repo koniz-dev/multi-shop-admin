@@ -40,23 +40,28 @@ model WorkspaceMember {
 }
 
 model Store {
-  id          String            @id @default(auto()) @map("_id") @db.ObjectId
-  name        String
-  userId      String
-  workspaceId String?           @db.ObjectId
-  workspace   Workspace?        @relation(fields: [workspaceId], references: [id], onDelete: NoAction)
-  status      StoreStatus?
+  id                     String               @id @default(auto()) @map("_id") @db.ObjectId
+  name                   String
+  userId                 String
+  workspaceId            String?              @db.ObjectId
+  workspace              Workspace?           @relation(fields: [workspaceId], references: [id], onDelete: NoAction)
+  status                 StoreStatus?
   statusBeforeSuspension PreviousStoreStatus?
-  storefront  StorefrontConfig?
-  billboards  Billboard[]
-  categories  Category[]
-  products    Product[]
-  colors      Color[]
-  sizes       Size[]
-  orders      Order[]
-  apiGrants   ApiGrant[]
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  storefront             StorefrontConfig?
+  billboards             Billboard[]
+  categories             Category[]
+  products               Product[]
+  colors                 Color[]
+  sizes                  Size[]
+  orders                 Order[]
+  apiGrants              ApiGrant[]
+  discounts              Discount[]
+  /// In cents. Missing means delivery is free.
+  shippingFee            Int?
+  /// In cents. Orders from this amount are delivered free.
+  freeShippingFrom       Int?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
 
   @@index([workspaceId])
   @@index([userId])
@@ -120,6 +125,7 @@ model AccessRequest {
   status             AccessRequestStatus @default(PENDING)
   name               String
   workspaceName      String?
+  locale             String?
   targetWorkspaceId  String?             @db.ObjectId
   createdWorkspaceId String?             @db.ObjectId
   createdStoreId     String?             @db.ObjectId
@@ -198,6 +204,8 @@ model Product {
   categoryId  String           @db.ObjectId
   category    Category         @relation(fields: [categoryId], references: [id])
   name        String
+  /// Name without accents or capitals. See lib/search.ts.
+  searchText  String?
   description String?
   status      ProductStatus    @default(active)
   isFeatured  Boolean          @default(false)
@@ -205,7 +213,7 @@ model Product {
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
-  @@index([storeId])
+  @@index([storeId, createdAt])
   @@index([categoryId])
 }
 
@@ -274,11 +282,79 @@ model Order {
   phone           String               @default("")
   address         String               @default("")
   inventoryReview Boolean?
+  customerName    String?
+  customerEmail   String?
+  locale          String?
+  /// Lets the buyer open the order without an account. Set when the order is paid.
+  trackingToken   String?
+  /// Missing means the paid order has not been sent yet.
+  fulfillment     FulfillmentStatus?
+  carrier         String?
+  trackingCode    String?
+  shippedAt       DateTime?
+  deliveredAt     DateTime?
+  refundState     RefundState?
+  /// Counts tries, so a retry after a failure is a new request to Stripe.
+  refundAttempt   Int?
+  refundRestock   Boolean?
+  refundedAt      DateTime?
+  restockedAt     DateTime?
+  /// Everything the shop can search an order by. See lib/search.ts.
+  searchText      String?
+  email           OrderEmail?
   checkout        CheckoutReservation?
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
 
-  @@index([storeId])
+  @@index([storeId, createdAt])
+}
+
+enum RefundState {
+  PENDING
+  REFUNDED
+  FAILED
+}
+
+enum DiscountKind {
+  PERCENT
+  AMOUNT
+}
+
+model Discount {
+  id          String       @id @default(auto()) @map("_id") @db.ObjectId
+  storeId     String       @db.ObjectId
+  store       Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  code        String
+  kind        DiscountKind
+  /// Percent, or cents for a fixed amount.
+  value       Int
+  minSubtotal Int?
+  maxUses     Int?
+  /// Includes checkouts that are still open.
+  used        Int          @default(0)
+  expiresAt   DateTime?
+  active      Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@unique([storeId, code])
+}
+
+enum FulfillmentStatus {
+  PREPARING
+  SHIPPED
+  DELIVERED
+}
+
+model OrderEmail {
+  id          String            @id @default(auto()) @map("_id") @db.ObjectId
+  orderId     String            @unique @db.ObjectId
+  order       Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status      AccessEmailStatus @default(PENDING)
+  attempts    Int               @default(0)
+  availableAt DateTime          @default(now())
+  sentAt      DateTime?
+  lastError   String?
 }
 
 model OrderItem {
@@ -311,7 +387,12 @@ model CheckoutReservation {
   requestKey      String        @unique
   fingerprint     String
   returnCart      String
+  /// What the buyer pays, in cents, after the discount and with shipping.
   amount          Int
+  shippingAmount  Int?
+  discountAmount  Int?
+  discountCode    String?
+  discountId      String?       @db.ObjectId
   state           CheckoutState @default(RESERVED)
   stripeSessionId String?
   expiresAt       DateTime
