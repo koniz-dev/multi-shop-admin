@@ -4,11 +4,14 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
+    "uat": "playwright test -c uat.config.mjs && node uat/docs.mjs",
     "report": "playwright show-report results/report"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
-    "mongodb-memory-server-core": "^12.1.0"
+    "mailparser": "^3.15.17",
+    "mongodb-memory-server-core": "^12.1.0",
+    "smtp-server": "^3.23.5"
   }
 }

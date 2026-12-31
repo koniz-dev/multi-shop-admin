@@ -28,6 +28,7 @@ npm --prefix e2e run report                # xem kết quả, ảnh và từng b
 | File | Nội dung |
 |---|---|
 | `lib/seed.mjs`, `lib/catalog.mjs` | Shop mẫu Nhà Mây, đơn hàng một năm, mã giảm giá và một shop 60 sản phẩm |
+| `uat/*.uat.mjs`, `uat.config.mjs` | Chụp bằng chứng và viết `docs/uat`. Chạy `npm run uat`; mỗi lần để lại hai ảnh trong Cloudinary |
 | `tests/purchase.spec.mjs` | Mua, giao hàng và hoàn tiền |
 | `tests/checkout-rules.spec.mjs` | Giữ hàng, mã giảm giá và phiên thanh toán hết hạn |
 | `tests/admin-*.spec.mjs` | Các thao tác trong Admin |

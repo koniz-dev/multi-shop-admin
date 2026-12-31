@@ -9,7 +9,7 @@ let seed;
 export const ids = new Proxy({}, { get: (_, key) => (seed ??= JSON.parse(readFileSync(seedFile)))[key] });
 
 export async function open(browser, { user, lang = 'vi', ...options } = {}) {
-  const context = await browser.newContext({ storageState: user && stateFile(user), ...options });
+  const context = await browser.newContext({ storageState: user ? stateFile(user) : undefined, ...options });
   if (user !== undefined) await allowClerk(context);
   await context.addCookies([adminUrl, storeUrl].map((url) => ({ name: 'NEXT_LOCALE', value: lang, url })));
   return context;

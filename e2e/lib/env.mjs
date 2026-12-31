@@ -7,6 +7,8 @@ export const storeDir = process.env.STORE_DIR ?? fileURLToPath(new URL('../../..
 export const resultsDir = fileURLToPath(new URL('../results/', import.meta.url));
 
 export const mongoPort = 27099;
+/** Set for the UAT run. The app then delivers its mail to lib/serve.mjs instead of Gmail. */
+export const mailPort = process.env.UAT ? 3125 : undefined;
 export const adminUrl = 'http://localhost:3100';
 export const storeUrl = 'http://localhost:3202';
 /** A throwaway database in memory. Tests never touch the one in .env. */
@@ -19,5 +21,6 @@ for (const [name, prefix] of [['CLERK_SECRET_KEY', 'sk_test_'], ['STRIPE_API_KEY
 }
 
 export const adminRequire = createRequire(`${adminDir}package.json`);
+export const mailDir = `${resultsDir}mail/`;
 export const seedFile = `${resultsDir}seed.json`;
 export const stateFile = (user) => `${resultsDir}state-${user}.json`;

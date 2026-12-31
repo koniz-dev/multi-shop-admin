@@ -3,15 +3,28 @@ import { adminUrl } from './env.mjs';
 
 const users = {
   owner: { email: 'e2e-owner+clerk_test@example.com', first_name: 'Hà', last_name: 'Nguyễn' },
+  // The people in the UAT screenshots.
+  linh: { email: 'linh.pham+clerk_test@example.com', first_name: 'Linh', last_name: 'Phạm' },
+  thu: { email: 'thu.tran+clerk_test@example.com', first_name: 'Thư', last_name: 'Trần' },
+  nam: { email: 'nam.nguyen+clerk_test@example.com', first_name: 'Nam', last_name: 'Nguyễn' },
   platform: { email: 'e2e-platform+clerk_test@example.com', first_name: 'Minh', last_name: 'Trần' },
 };
 const headers = { Authorization: `Bearer ${process.env.CLERK_SECRET_KEY}`, 'Content-Type': 'application/json' };
 
-async function clerk(path, body) {
-  const response = await fetch(`https://api.clerk.com/v1/${path}`, { headers, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) });
+async function clerk(path, body, tries = 3) {
+  let response;
+  try {
+    response = await fetch(`https://api.clerk.com/v1/${path}`, { headers, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) });
+  } catch (error) {
+    // No connection. An answer, good or bad, is never asked for twice.
+    if (tries <= 1) throw error;
+    return clerk(path, body, tries - 1);
+  }
   if (!response.ok) throw new Error(`Clerk ${path.split('?')[0]} answered ${response.status}`);
   return response.json();
 }
+
+export const emailOf = (name) => users[name].email;
 
 export async function userId(name) {
   const { email, ...rest } = users[name];

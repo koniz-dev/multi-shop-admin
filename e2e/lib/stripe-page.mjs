@@ -1,12 +1,12 @@
 /** Fills Stripe's hosted page with its documented sandbox card. */
-export async function payWithTestCard(page, email) {
+export async function payWithTestCard(page, email, card = '4242424242424242') {
   await page.waitForURL(/checkout\.stripe\.com/);
   const form = page.frameLocator('iframe[src*="elements-inner-habanero"]').first();
   const field = (id) => form.locator('input:visible').and(form.locator(`[id*="${id}"]`)).first();
   await field('emailInput').fill(email, { timeout: 30_000 });
   await field('phoneInput').fill('0912345678');
   await form.getByText(/^(Card|Thẻ)$/).first().click();
-  await field('numberInput').fill('4242424242424242');
+  await field('numberInput').fill(card);
   await field('expiryInput').fill('1234');
   await field('cvcInput').fill('123');
   await field('billingAddress-nameInput').fill('Nguyễn Thu Hà');
@@ -20,5 +20,10 @@ export async function payWithTestCard(page, email) {
   }
   const postcode = field('postalCodeInput');
   if (await postcode.count()) await postcode.fill('550000');
-  return () => form.locator('[data-testid="payment-form-submit-button"]').first().click();
+  /** Pays. Give a card number to change it first. */
+  return async (another) => {
+    if (another) await field('numberInput').fill(another);
+    // By keyboard: the button can sit below the visible part of Stripe's frame.
+    await form.locator('[data-testid="payment-form-submit-button"]').first().press('Enter');
+  };
 }

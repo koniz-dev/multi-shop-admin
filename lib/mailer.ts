@@ -77,11 +77,12 @@ export async function sendMail({ to, fromName, messageId, ...content }: {
   const gmail = process.env.GMAIL_ADDRESS?.trim();
   const password = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '');
   if (!gmail || !/^[a-z\d._%+-]+@(?:gmail|googlemail)\.com$/i.test(gmail) || !password) throw new MailError('config');
+  // The browser tests catch mail on their own computer instead of sending it.
+  const testPort = Number(process.env.TEST_SMTP_PORT);
   const smtp = nodemailer.createTransport({
-    host: 'smtp.gmail.com',
-    port: 465,
-    secure: true,
-    auth: { user: gmail, pass: password },
+    ...(testPort
+      ? { host: 'localhost', port: testPort, secure: false, ignoreTLS: true }
+      : { host: 'smtp.gmail.com', port: 465, secure: true, auth: { user: gmail, pass: password } }),
     dnsTimeout: 5_000,
     connectionTimeout: 8_000,
     greetingTimeout: 8_000,
