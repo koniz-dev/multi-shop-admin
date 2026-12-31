@@ -4,14 +4,14 @@ import { getTranslations } from 'next-intl/server';
 import { PageHeader } from '@/components/page-header';
 import { timeZone } from '@/i18n/config';
 import prismadb from '@/lib/prismadb';
-import { requireManagedStore } from '@/lib/store-access';
+import { requireViewableStore } from '@/lib/store-access';
 import { DiscountForm } from './components/discount-form';
 
 const day = new Intl.DateTimeFormat('en-CA', { timeZone });
 
 export default async function DiscountPage({ params }: { params: Promise<{ storeId: string; discountId: string }> }) {
   const { storeId, discountId } = await params;
-  await requireManagedStore(storeId);
+  await requireViewableStore(storeId);
   const isNew = discountId === 'new';
   if (!isNew && !/^[a-f\d]{24}$/i.test(discountId)) notFound();
   const discount = isNew ? null : await prismadb.discount.findUnique({ where: { id: discountId, storeId } });

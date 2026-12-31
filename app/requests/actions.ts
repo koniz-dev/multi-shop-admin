@@ -6,10 +6,12 @@ import { getLocale } from 'next-intl/server';
 
 import { sendAccessEmail } from '@/lib/access-email';
 import { createAccessRequest } from '@/lib/access-requests';
+import { isDemoUser } from '@/lib/demo';
 
 export async function submitAccessRequest(formData: FormData) {
   const user = await currentUser();
   if (!user) redirect('/sign-in');
+  if (await isDemoUser(user.id)) redirect('/');
 
   const address = user.primaryEmailAddress;
   if (address?.verification?.status !== 'verified') redirect('/requests?notice=verify-email');

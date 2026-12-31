@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { ImagePlus, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
+import { useReadOnly } from '@/components/read-only';
 import { Button } from '@/components/ui/button';
 import { uploadWidgetText } from '@/i18n/upload-widget';
 import { cn } from '@/lib/utils';
@@ -21,8 +22,10 @@ interface ImageUploadProps {
   'aria-invalid'?: boolean;
 }
 
-export default function ImageUpload({ id, disabled, onChange, onRemove, value, multiple, wide, ...aria }: ImageUploadProps) {
+export default function ImageUpload({ id, disabled: busy, onChange, onRemove, value, multiple, wide, ...aria }: ImageUploadProps) {
   const t = useTranslations('upload');
+  const readOnly = useReadOnly();
+  const disabled = busy || readOnly;
   const locale = useLocale();
   const frame = wide ? 'aspect-[12/5] w-full' : 'size-32';
   return (

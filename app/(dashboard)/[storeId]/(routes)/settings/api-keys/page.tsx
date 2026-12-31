@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { ApiKeyList } from '@/components/api-key-list';
 import { PageHeader } from '@/components/page-header';
 import { Section } from '@/components/section';
-import { requireManagedStore } from '@/lib/store-access';
+import { requireViewableStore } from '@/lib/store-access';
 import { ApiReference } from './components/api-reference';
 import { manageShopKey } from './actions';
 
@@ -13,7 +13,7 @@ export async function generateMetadata() {
 }
 
 export default async function ShopKeysPage({ params }: { params: Promise<{ storeId: string }> }) {
-  const shop = await requireManagedStore((await params).storeId);
+  const shop = await requireViewableStore((await params).storeId);
   const [t, requestHeaders] = await Promise.all([getTranslations('apiKeys'), headers()]);
   const host = requestHeaders.get('host');
   const origin = process.env.ADMIN_APP_URL?.replace(/\/$/, '')

@@ -9,13 +9,13 @@ import { Section } from '@/components/section';
 import { StatusBadge, productTone } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import prismadb from '@/lib/prismadb';
-import { requireManagedStore } from '@/lib/store-access';
+import { requireViewableStore } from '@/lib/store-access';
 import { ProductForm } from './components/product-form';
 import { VariantsTable } from './components/variants-table';
 
 export default async function ProductPage({ params }: { params: Promise<{ storeId: string; productId: string }> }) {
   const { storeId, productId } = await params;
-  await requireManagedStore(storeId);
+  await requireViewableStore(storeId);
   const isNew = productId === 'new';
   const [t, variantT, categories, product] = await Promise.all([
     getTranslations('products'),

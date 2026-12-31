@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { discountStatus } from '@/lib/discounts';
 import prismadb from '@/lib/prismadb';
-import { requireManagedStore } from '@/lib/store-access';
+import { requireViewableStore } from '@/lib/store-access';
 import { DiscountsTable } from './components/table';
 
 export async function generateMetadata() {
@@ -15,7 +15,7 @@ export async function generateMetadata() {
 
 export default async function DiscountsPage({ params }: { params: Promise<{ storeId: string }> }) {
   const { storeId } = await params;
-  await requireManagedStore(storeId);
+  await requireViewableStore(storeId);
   const [t, discounts] = await Promise.all([
     getTranslations('discounts'),
     prismadb.discount.findMany({ where: { storeId }, orderBy: { createdAt: 'desc' } }),

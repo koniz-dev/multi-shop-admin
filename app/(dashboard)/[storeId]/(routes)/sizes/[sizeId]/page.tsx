@@ -3,12 +3,12 @@ import { getTranslations } from 'next-intl/server';
 
 import { PageHeader } from '@/components/page-header';
 import prismadb from '@/lib/prismadb';
-import { requireManagedStore } from '@/lib/store-access';
+import { requireViewableStore } from '@/lib/store-access';
 import { SizeForm } from './components/size-form';
 
 export default async function SizePage({ params }: { params: Promise<{ storeId: string; sizeId: string }> }) {
   const { storeId, sizeId } = await params;
-  await requireManagedStore(storeId);
+  await requireViewableStore(storeId);
   const size = sizeId === 'new' ? null : await prismadb.size.findUnique({
     where: { id: sizeId, storeId },
     select: { id: true, label: true, guideImageUrl: true },

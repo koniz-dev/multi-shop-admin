@@ -28,14 +28,28 @@ export function findManagedStore(userId: string, storeId: string) {
   });
 }
 
+/** Shops whose pages the user can open. Every change checks manageableStores instead. */
+export function viewableStores(userId: string): Prisma.StoreWhereInput {
+  return {
+    OR: [
+      manageableStores(userId),
+      { workspace: { is: { members: { some: { userId, role: WorkspaceRole.DEMO } } } } },
+    ],
+  };
+}
+
 // Layouts and pages can render in parallel, so each page checks access before
 // reading shop data. React shares the result within the current render.
-export const requireManagedStore = cache(async (storeId: string) => {
+export const requireViewableStore = cache(async (storeId: string) => {
   const { userId } = await auth();
   if (!userId) redirect('/sign-in');
 
-  const store = await findManagedStore(userId, storeId);
+  if (!/^[a-f\d]{24}$/i.test(storeId)) notFound();
+  const [store, managed] = await Promise.all([
+    prismadb.store.findFirst({ where: { id: storeId, ...viewableStores(userId) } }),
+    findManagedStore(userId, storeId),
+  ]);
   if (!store) notFound();
 
-  return store;
+  return { ...store, readOnly: !managed };
 });

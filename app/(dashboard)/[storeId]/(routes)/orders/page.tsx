@@ -2,10 +2,11 @@ import type { Prisma } from '@prisma/client';
 import { getTranslations } from 'next-intl/server';
 
 import { PageHeader } from '@/components/page-header';
+import { hideBuyer, sampleBuyer } from '@/lib/demo';
 import { orderStage, orderStages, orderTotal, stageWhere } from '@/lib/order-state';
 import prismadb from '@/lib/prismadb';
 import { hasWords, searchWords } from '@/lib/search';
-import { requireManagedStore } from '@/lib/store-access';
+import { requireViewableStore } from '@/lib/store-access';
 import { lastPage, pageSize, readTable, type TableParams } from '@/lib/table-query';
 import { OrdersTable } from './components/table';
 
@@ -18,10 +19,11 @@ export default async function OrdersPage({ params, searchParams }: {
   searchParams: TableParams;
 }) {
   const { storeId } = await params;
-  await requireManagedStore(storeId);
+  const { readOnly } = await requireViewableStore(storeId);
   const query = await readTable(searchParams, orderStages, ['createdAt', 'total'], 'createdAt');
   const where: Prisma.OrderWhereInput = {
-    storeId, AND: [...hasWords(searchWords(query.q)), ...(query.status ? [stageWhere(query.status)] : [])],
+    // Searching must not reveal what hideBuyer hides.
+    storeId, AND: [...(readOnly && query.q ? [sampleBuyer] : []), ...hasWords(searchWords(query.q)), ...(query.status ? [stageWhere(query.status)] : [])],
   };
   const [t, total, all, ...stageCounts] = await Promise.all([
     getTranslations('orders'),
@@ -38,7 +40,7 @@ export default async function OrdersPage({ params, searchParams }: {
     skip: (page - 1) * pageSize,
     take: pageSize,
     select: {
-      id: true, phone: true, address: true, isPaid: true, inventoryReview: true, fulfillment: true, refundState: true, customerName: true, createdAt: true,
+      id: true, phone: true, address: true, isPaid: true, inventoryReview: true, fulfillment: true, refundState: true, customerName: true, customerEmail: true, createdAt: true,
       checkout: { select: { amount: true, state: true } },
       orderItems: {
         where: { variant: { product: { storeId } } },
@@ -50,7 +52,7 @@ export default async function OrdersPage({ params, searchParams }: {
   return (
     <div className="space-y-6">
       <PageHeader title={t('title')} description={t('description')} />
-      <OrdersTable state={{ ...query, page, pageSize, total, counts: { ...counts, all } }} data={orders.map((order) => ({
+      <OrdersTable state={{ ...query, page, pageSize, total, counts: { ...counts, all } }} data={orders.map((order) => (readOnly ? hideBuyer(order) : order)).map((order) => ({
         id: order.id,
         customer: order.customerName ?? '',
         phone: order.phone,

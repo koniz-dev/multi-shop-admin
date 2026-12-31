@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import prismadb from '@/lib/prismadb';
 import { productWhere, searchWords } from '@/lib/search';
-import { requireManagedStore } from '@/lib/store-access';
+import { requireViewableStore } from '@/lib/store-access';
 import { lastPage, pageSize, readTable, type TableParams } from '@/lib/table-query';
 import { ProductsTable } from './components/table';
 
@@ -22,7 +22,7 @@ export default async function ProductsPage({ params, searchParams }: {
   searchParams: TableParams;
 }) {
   const { storeId } = await params;
-  await requireManagedStore(storeId);
+  await requireViewableStore(storeId);
   const query = await readTable(searchParams, statuses, ['createdAt', 'name', 'status'], 'createdAt');
   const words = searchWords(query.q);
   const categories = words.length ? await prismadb.category.findMany({ where: { storeId }, select: { id: true, name: true } }) : [];

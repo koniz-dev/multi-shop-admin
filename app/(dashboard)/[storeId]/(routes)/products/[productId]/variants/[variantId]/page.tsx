@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/page-header';
 import { Section } from '@/components/section';
 import { Button } from '@/components/ui/button';
 import prismadb from '@/lib/prismadb';
-import { requireManagedStore } from '@/lib/store-access';
+import { requireViewableStore } from '@/lib/store-access';
 import { VariantForm } from './components/variant-form';
 
 export default async function VariantPage({ params, searchParams }: {
@@ -16,7 +16,7 @@ export default async function VariantPage({ params, searchParams }: {
   searchParams: Promise<{ from?: string }>;
 }) {
   const { storeId, productId, variantId } = await params;
-  await requireManagedStore(storeId);
+  await requireViewableStore(storeId);
   const isNew = variantId === 'new';
   const { from } = await searchParams;
   const sourceId = isNew ? (/^[a-f\d]{24}$/i.test(from ?? '') ? from : undefined) : variantId;

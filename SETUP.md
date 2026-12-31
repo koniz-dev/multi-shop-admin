@@ -91,6 +91,18 @@ npm run dev -- --port 3001
 4. Open **Online store**, enter the address, choose a banner and save. Check the preview, publish, then open `http://localhost:3001/s/<slug>`. With a second shop, check that the two carts are separate.
 5. If the Stripe listener is running, check out with the test card `4242 4242 4242 4242`, any future expiry date and any CVC. Check that the webhook returns 2xx and that the order becomes paid. [Stripe test cards](https://docs.stripe.com/testing)
 
+### Add a sample shop and a public demo
+
+`scripts/demo/seed.mjs` adds the sample shop Rattan House, and `scripts/demo/account.mjs` adds a **View the demo shop** button to the sign-in page. Visitors can then open every page of the sample shop but change nothing. Each script shows what it would do until you add `--apply`.
+
+```powershell
+node --env-file=.env scripts/demo/seed.mjs --storefront=http://localhost:3001 --apply
+node --env-file=.env scripts/backfill-search.mjs --apply
+node --env-file=.env scripts/demo/account.mjs --apply
+```
+
+To close the demo, delete the workspace member whose role is `DEMO`.
+
 ### Give a separate backend a key
 
 In **Platform admin → Shops**, choose the shop, set an expiry and grant `catalog:read` or `checkout:create` as needed. The owner then opens **API integrations** to issue the key and must save the secret while it is shown. The partner's backend sends `Authorization: Bearer <secret>` to `GET /api/integrations/<storeId>/catalog` or `POST /api/integrations/<storeId>/checkout` on Admin. After a rotation, update the backend with the new secret. The old key works for up to 15 more minutes. Revoking a grant stops its keys at once. The shared storefront keeps using `STOREFRONT_API_URL`.

@@ -23,6 +23,8 @@ function pages() {
     platform: [adminUrl, 'platform', [
       ['platform', '/platform'], ['platform-request', `/platform/requests/${ids.request}`], ['platform-shops', '/platform/shops'], ['platform-shop', `/platform/shops/${ids.shop}`],
     ]],
+    // null means signed out, with Clerk's bot check off.
+    signedOut: [adminUrl, null, [['sign-in', '/sign-in'], ['sign-up', '/sign-up']]],
     store: [storeUrl, undefined, [
       ['store-landing', '/'], ['store-not-found', '/s'], ['store-home', shop], ['store-category', `${shop}/category/${ids.category}`], ['store-search', `${shop}/search?q=da`], ['store-search-none', `${shop}/search?q=zzz`],
       ['store-product', `${shop}/product/${ids.product}`], ['store-cart', `${shop}/cart`], ['store-order-missing', `${shop}/orders/${'a'.repeat(24)}`], ['store-paging', `/s/kho-ao/search?page=2`],
@@ -31,13 +33,13 @@ function pages() {
 }
 
 for (const [lang, width, colorScheme] of [['vi', 1440, 'light'], ['en', 1440, 'dark'], ['vi', 390, 'light'], ['en', 390, 'dark']]) {
-  for (const [group, part, parts] of [['owner', 0, 4], ['owner', 1, 4], ['owner', 2, 4], ['owner', 3, 4], ['platform', 0, 1], ['store', 0, 2], ['store', 1, 2]]) {
+  for (const [group, part, parts] of [['owner', 0, 4], ['owner', 1, 4], ['owner', 2, 4], ['owner', 3, 4], ['platform', 0, 1], ['signedOut', 0, 1], ['store', 0, 2], ['store', 1, 2]]) {
     test(`${group} ${part + 1}/${parts} ${lang} ${width} ${colorScheme}`, async ({ browser }) => {
       const [origin, user, all] = pages()[group];
       const list = all.filter((_, index) => index % parts === part);
       const context = await open(browser, { user, lang, viewport: { width, height: 900 }, colorScheme, reducedMotion: 'reduce' });
       const problems = [];
-      for (const [name, path] of [...list, ...(group === 'platform' ? [['sign-in', '/sign-in']] : [])]) {
+      for (const [name, path] of list) {
         const page = await context.newPage();
         const logs = [];
         page.on('console', (message) => message.type() === 'error' && !/404|development keys/.test(message.text()) && logs.push(message.text().slice(0, 200)));

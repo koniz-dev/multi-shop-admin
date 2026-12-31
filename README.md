@@ -4,6 +4,8 @@ A multi-shop commerce platform: owners request a shop, fill it with products and
 
 **Live:** [Admin](https://ecommerce-admin-pi-teal.vercel.app) · [Sample storefront](https://ecommerce-store-rho-seven.vercel.app/s/rattan-house) (Stripe test mode, no real payments)
 
+To look inside the admin without an account, choose **View the demo shop** on the sign-in page. The demo is read-only.
+
 ![Dashboard with revenue by month](docs/images/dashboard.webp)
 
 | Products | Storefront |

@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
-import { ExternalLink, FolderTree, Home, Images, KeyRound, Package, Palette, Ruler, Settings, ShoppingCart, Store, TicketPercent } from 'lucide-react';
+import { ExternalLink, Eye, FolderTree, Home, Images, KeyRound, Package, Palette, Ruler, Settings, ShoppingCart, Store, TicketPercent } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 
 import { HeaderActions } from '@/components/header-actions';
+import { ReadOnlyProvider } from '@/components/read-only';
 import { Shell } from '@/components/shell';
 import StoreSwitcher from '@/components/store-switcher';
 import { Button } from '@/components/ui/button';
 import prismadb from '@/lib/prismadb';
-import { manageableStores, requireManagedStore } from '@/lib/store-access';
+import { requireViewableStore, viewableStores } from '@/lib/store-access';
 import { storefrontOrigin } from '@/lib/storefront-config';
 import { auth } from '@clerk/nextjs/server';
 
@@ -17,17 +18,18 @@ interface Props {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const store = await requireManagedStore((await params).storeId);
+  const store = await requireViewableStore((await params).storeId);
   return { title: { default: store.name, template: `%s · ${store.name}` } };
 }
 
 export default async function DashboardLayout({ children, params }: Props) {
-  const store = await requireManagedStore((await params).storeId);
+  const store = await requireViewableStore((await params).storeId);
   const { userId } = await auth();
-  const [t, stores, config, reviewCount] = await Promise.all([
+  const [t, demoT, stores, config, reviewCount] = await Promise.all([
     getTranslations('nav'),
+    getTranslations('demo'),
     prismadb.store.findMany({
-      where: manageableStores(userId!),
+      where: viewableStores(userId!),
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
       select: { id: true, name: true },
     }),
@@ -43,7 +45,7 @@ export default async function DashboardLayout({ children, params }: Props) {
   return (
     <Shell
       brand={<StoreSwitcher items={stores} />}
-      actions={<HeaderActions />}
+      actions={<HeaderActions readOnly={store.readOnly} />}
       groups={[
         { items: [
           { href: base, label: t('overview'), icon: <Home />, exact: true },
@@ -69,7 +71,12 @@ export default async function DashboardLayout({ children, params }: Props) {
         </Button>
       )}
     >
-      {children}
+      {store.readOnly && (
+        <p className="mb-6 flex items-center gap-2.5 rounded-xl border bg-muted px-4 py-3 text-sm">
+          <Eye className="size-4 shrink-0 text-muted-foreground" />{demoT('banner')}
+        </p>
+      )}
+      <ReadOnlyProvider value={store.readOnly}>{children}</ReadOnlyProvider>
     </Shell>
   );
 }

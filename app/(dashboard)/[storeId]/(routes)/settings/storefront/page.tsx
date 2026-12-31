@@ -10,7 +10,7 @@ import { StatusBadge, shopTone } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import prismadb from '@/lib/prismadb';
 import { getShopSetup } from '@/lib/shop-setup';
-import { requireManagedStore } from '@/lib/store-access';
+import { requireViewableStore } from '@/lib/store-access';
 import { storefrontOrigin } from '@/lib/storefront-config';
 import StorefrontForm from './components/storefront-form';
 
@@ -19,7 +19,7 @@ export async function generateMetadata() {
 }
 
 export default async function StorefrontPage({ params }: { params: Promise<{ storeId: string }> }) {
-  const store = await requireManagedStore((await params).storeId);
+  const store = await requireViewableStore((await params).storeId);
   const [t, setupT, format, config, billboards, products, steps] = await Promise.all([
     getTranslations('storefront'),
     getTranslations('overview'),

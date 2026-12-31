@@ -8,9 +8,9 @@ import { seed } from '../lib/seed.mjs';
 
 test('sample data and accounts', async ({ browser }) => {
   mkdirSync(resultsDir, { recursive: true });
-  const [owner, platform] = await Promise.all([userId('owner'), userId('platform')]);
+  const [owner, platform, demo] = await Promise.all([userId('owner'), userId('platform'), userId('demo')]);
   const [ids] = await Promise.all([
-    seed({ owner, platform }),
+    seed({ owner, platform, demo }),
     ...['owner', 'platform'].map((name) => signIn(browser, name, stateFile(name))),
   ]);
   writeFileSync(seedFile, JSON.stringify(ids));

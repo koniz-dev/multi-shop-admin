@@ -7,19 +7,20 @@ import { PageHeader } from '@/components/page-header';
 import { Section } from '@/components/section';
 import { StatusBadge, emailTone, orderTone } from '@/components/status-badge';
 import { Thumb } from '@/components/thumb';
+import { hideBuyer } from '@/lib/demo';
 import { orderCharges, orderNumber, orderStage, orderTotal } from '@/lib/order-state';
 import { mailErrors } from '@/lib/mailer';
 import prismadb from '@/lib/prismadb';
-import { requireManagedStore } from '@/lib/store-access';
+import { requireViewableStore } from '@/lib/store-access';
 import { Delivery } from './delivery';
 import { Refund } from './refund';
 import { ResendEmail } from './resend-email';
 
 export default async function OrderPage({ params }: { params: Promise<{ storeId: string; orderId: string }> }) {
   const { storeId, orderId } = await params;
-  await requireManagedStore(storeId);
+  const { readOnly } = await requireViewableStore(storeId);
   if (!/^[a-f\d]{24}$/i.test(orderId)) notFound();
-  const [t, mailT, format, order] = await Promise.all([
+  const [t, mailT, format, found] = await Promise.all([
     getTranslations('orders'),
     getTranslations('mail.errors'),
     getFormatter(),
@@ -51,7 +52,8 @@ export default async function OrderPage({ params }: { params: Promise<{ storeId:
       },
     }),
   ]);
-  if (!order) notFound();
+  if (!found) notFound();
+  const order = readOnly ? hideBuyer(found) : found;
 
   const stage = orderStage(order);
   const payment = stage === 'review' || stage === 'closed' || stage === 'refunded' ? stage : order.isPaid ? 'paid' : 'pending';

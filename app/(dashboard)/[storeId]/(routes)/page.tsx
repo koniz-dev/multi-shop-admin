@@ -11,10 +11,10 @@ import { Thumb } from '@/components/thumb';
 import { Button } from '@/components/ui/button';
 import { getDashboard } from '@/lib/dashboard';
 import { getShopSetup } from '@/lib/shop-setup';
-import { requireManagedStore } from '@/lib/store-access';
+import { requireViewableStore } from '@/lib/store-access';
 
 export default async function DashboardPage({ params }: { params: Promise<{ storeId: string }> }) {
-  const store = await requireManagedStore((await params).storeId);
+  const store = await requireViewableStore((await params).storeId);
   const [t, orderT, format, data, steps] = await Promise.all([
     getTranslations('overview'),
     getTranslations('orders'),

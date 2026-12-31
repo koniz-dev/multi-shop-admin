@@ -5,7 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import prismadb from '@/lib/prismadb';
-import { requireManagedStore } from '@/lib/store-access';
+import { requireViewableStore } from '@/lib/store-access';
 import { CategoriesTable } from './components/table';
 
 export async function generateMetadata() {
@@ -14,7 +14,7 @@ export async function generateMetadata() {
 
 export default async function CategoriesPage({ params }: { params: Promise<{ storeId: string }> }) {
   const { storeId } = await params;
-  await requireManagedStore(storeId);
+  await requireViewableStore(storeId);
   const [t, categories] = await Promise.all([
     getTranslations('categories'),
     prismadb.category.findMany({

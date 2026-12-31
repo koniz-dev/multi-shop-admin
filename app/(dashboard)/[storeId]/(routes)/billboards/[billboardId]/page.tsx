@@ -3,12 +3,12 @@ import { getTranslations } from 'next-intl/server';
 
 import { PageHeader } from '@/components/page-header';
 import prismadb from '@/lib/prismadb';
-import { requireManagedStore } from '@/lib/store-access';
+import { requireViewableStore } from '@/lib/store-access';
 import { BillboardForm } from './components/billboard-form';
 
 export default async function BillboardPage({ params }: { params: Promise<{ storeId: string; billboardId: string }> }) {
   const { storeId, billboardId } = await params;
-  await requireManagedStore(storeId);
+  await requireViewableStore(storeId);
   const billboard = billboardId === 'new' ? null : await prismadb.billboard.findUnique({
     where: { id: billboardId, storeId },
     select: { id: true, label: true, imageUrl: true },

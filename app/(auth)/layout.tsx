@@ -15,7 +15,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
   ];
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-[#1b3f9f] p-10 text-white lg:flex xl:p-14">
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#1b3f9f] p-10 text-white lg:flex xl:p-14">
         <BrandMark className="absolute -bottom-24 -right-24 size-[28rem] opacity-15" />
         <p className="text-lg font-semibold">{t('app')}</p>
         <div className="relative max-w-md space-y-8">
@@ -27,12 +27,12 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
           </ol>
         </div>
         <p className="text-sm text-white/80">{t('note')}</p>
-      </div>
+      </aside>
       <div className="flex flex-col">
-        <div className="flex h-16 items-center px-4 sm:px-6">
+        <header className="flex h-16 items-center px-4 sm:px-6">
           <span className="lg:hidden"><Brand /></span>
           <div className="ml-auto flex gap-1"><LocaleSwitcher /><ThemeToggle /></div>
-        </div>
+        </header>
         <main className="flex flex-1 items-center justify-center px-4 py-8">{children}</main>
       </div>
     </div>

@@ -11,6 +11,7 @@ import { SimpleHeader } from '@/components/simple-header';
 import { StatusBadge, requestTone } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { listOwnedWorkspaces } from '@/lib/access-requests';
+import { isDemoUser } from '@/lib/demo';
 import prismadb from '@/lib/prismadb';
 import { manageableStores } from '@/lib/store-access';
 import { RequestForm } from './request-form';
@@ -26,6 +27,7 @@ export default async function RequestsPage({ searchParams }: {
 }) {
   const { userId } = await auth();
   if (!userId) redirect('/sign-in');
+  if (await isDemoUser(userId)) redirect('/');
 
   const [t, format, { notice }, workspaces, store, requests] = await Promise.all([
     getTranslations('requests'),

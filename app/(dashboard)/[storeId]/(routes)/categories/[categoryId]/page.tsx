@@ -8,12 +8,12 @@ import { PageHeader } from '@/components/page-header';
 import { Section } from '@/components/section';
 import { Button } from '@/components/ui/button';
 import prismadb from '@/lib/prismadb';
-import { requireManagedStore } from '@/lib/store-access';
+import { requireViewableStore } from '@/lib/store-access';
 import { CategoryForm } from './components/category-form';
 
 export default async function CategoryPage({ params }: { params: Promise<{ storeId: string; categoryId: string }> }) {
   const { storeId, categoryId } = await params;
-  await requireManagedStore(storeId);
+  await requireViewableStore(storeId);
   const [t, billboards, category] = await Promise.all([
     getTranslations('categories'),
     prismadb.billboard.findMany({ where: { storeId }, orderBy: { label: 'asc' }, select: { id: true, label: true, imageUrl: true } }),

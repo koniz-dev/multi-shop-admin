@@ -76,6 +76,7 @@
     "cover": "Ảnh bìa"
   },
   "errors": {
+    "demo": "Đây là bản demo nên thay đổi không được lưu.",
     "conflict": "Dữ liệu này đã tồn tại hoặc đang được dùng.",
     "invalid": "Thông tin chưa hợp lệ. Hãy kiểm tra lại các ô đã nhập.",
     "forbidden": "Bạn không có quyền thực hiện thao tác này.",
@@ -103,6 +104,14 @@
     "title": "Không tìm thấy trang",
     "description": "Đường dẫn có thể sai, mục này đã bị xóa hoặc tài khoản của bạn không có quyền xem.",
     "home": "Về trang chính"
+  },
+  "demo": {
+    "title": "Bạn chỉ muốn xem thử?",
+    "description": "Mở shop mẫu và xem mọi trang. Không cần tài khoản, và dữ liệu của shop không bị thay đổi.",
+    "start": "Xem shop mẫu",
+    "failed": "Chưa mở được bản demo. Hãy thử lại.",
+    "banner": "Bạn đang xem bản demo. Cứ thoải mái xem, các thay đổi sẽ không được lưu.",
+    "leave": "Thoát demo"
   },
   "auth": {
     "app": "Quản lý shop",

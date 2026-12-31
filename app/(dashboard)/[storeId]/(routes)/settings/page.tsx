@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 
 import { PageHeader } from '@/components/page-header';
-import { requireManagedStore } from '@/lib/store-access';
+import { requireViewableStore } from '@/lib/store-access';
 import { ShippingForm } from './components/shipping-form';
 import { SettingsForm } from './components/settings-form';
 
@@ -10,7 +10,7 @@ export async function generateMetadata() {
 }
 
 export default async function SettingsPage({ params }: { params: Promise<{ storeId: string }> }) {
-  const store = await requireManagedStore((await params).storeId);
+  const store = await requireViewableStore((await params).storeId);
   const t = await getTranslations('settings');
   return (
     <div className="max-w-3xl space-y-6">

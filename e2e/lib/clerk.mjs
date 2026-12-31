@@ -7,6 +7,7 @@ const users = {
   linh: { email: 'linh.pham+clerk_test@example.com', first_name: 'Linh', last_name: 'Phạm' },
   thu: { email: 'thu.tran+clerk_test@example.com', first_name: 'Thư', last_name: 'Trần' },
   nam: { email: 'nam.nguyen+clerk_test@example.com', first_name: 'Nam', last_name: 'Nguyễn' },
+  demo: { email: 'demo+clerk_test@example.com', first_name: 'Demo', last_name: 'Visitor' },
   platform: { email: 'e2e-platform+clerk_test@example.com', first_name: 'Minh', last_name: 'Trần' },
 };
 const headers = { Authorization: `Bearer ${process.env.CLERK_SECRET_KEY}`, 'Content-Type': 'application/json' };

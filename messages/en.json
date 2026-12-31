@@ -76,6 +76,7 @@
     "cover": "Cover"
   },
   "errors": {
+    "demo": "This is a demo, so changes aren't saved.",
     "conflict": "This already exists or is in use.",
     "invalid": "Some details aren't valid. Check the fields and try again.",
     "forbidden": "You don't have permission to do this.",
@@ -103,6 +104,14 @@
     "title": "Page not found",
     "description": "The address may be wrong, the item may have been deleted, or your account can't view it.",
     "home": "Go to the main page"
+  },
+  "demo": {
+    "title": "Just looking around?",
+    "description": "Open the sample shop and explore every page. No account needed, and nothing you do changes its data.",
+    "start": "View the demo shop",
+    "failed": "The demo couldn't be opened. Try again.",
+    "banner": "You're viewing a demo. Look around freely; changes aren't saved.",
+    "leave": "Leave demo"
   },
   "auth": {
     "app": "Shop manager",

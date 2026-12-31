@@ -34,6 +34,7 @@ npm --prefix e2e run report                # results, pictures and each step of 
 | `uat/pictures.mjs`, `pictures.config.mjs` | Take the README pictures of the English sample shop. Run `npm run pictures` |
 | `tests/purchase.spec.mjs` | Buying, delivering and refunding |
 | `tests/checkout-rules.spec.mjs` | Held stock, discount codes and expired payment sessions |
+| `tests/demo.spec.mjs` | The read-only demo account: what it sees and that it can't change anything |
 | `tests/admin-*.spec.mjs` | Tasks in Admin |
 | `tests/storefront.spec.mjs` | Search, filters, pages and the cart |
 | `tests/speed.spec.mjs` | Loading speed on a mid-range phone with slow 4G |

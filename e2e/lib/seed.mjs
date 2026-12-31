@@ -8,12 +8,12 @@ import { adminDir, databaseUrl, storeUrl } from './env.mjs';
 const day = 864e5;
 const daysAgo = (days) => new Date(Date.now() - days * day);
 
-export async function seed({ owner, platform }) {
+export async function seed({ owner, platform, demo }) {
   await db.$runCommandRaw({ dropDatabase: 1 });
   const env = { ...process.env, DATABASE_URL: databaseUrl };
   execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'db', 'push', '--skip-generate'], { cwd: adminDir, env, stdio: 'pipe' });
 
-  const workspace = await db.workspace.create({ data: { name: 'Công ty Nhà Mây', members: { create: { userId: owner, role: 'OWNER' } } } });
+  const workspace = await db.workspace.create({ data: { name: 'Công ty Nhà Mây', members: { create: [{ userId: owner, role: 'OWNER' }, { userId: demo, role: 'DEMO' }] } } });
   const newShop = (name, data) => db.store.create({ data: { name, userId: owner, workspaceId: workspace.id, ...data } });
   const shop = await newShop('Nhà Mây', { status: 'PUBLISHED', shippingFee: 500, freeShippingFrom: 20000 });
   const draftShop = await newShop('Tiệm Gốm Thanh Hà', { status: 'DRAFT' });
