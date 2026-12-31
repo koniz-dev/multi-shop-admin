@@ -28,7 +28,7 @@ MVP milestone: move one existing shop and open one new shop on the same storefro
 ## What had to change
 
 - Admin checked access by `Store.userId`. The store route let any signed-in user create a shop, and Settings gave out the `/api/<storeId>` address to put in the storefront. See the [Prisma schema](prisma/schema.prisma), [store API](app/api/stores/route.ts) and [Settings](app/%28dashboard%29/%5BstoreId%5D/%28routes%29/settings/components/settings-form.tsx).
-- The storefront read the catalog and called checkout through `NEXT_PUBLIC_API_URL`. Checkout in Admin used one `FRONTEND_STORE_URL` as the return address. Both the way a shop is chosen and checkout had to change before the per-shop settings could go. See [getting products](https://github.com/koniz-dev/multi-shop-storefront/blob/HEAD/actions/get-products.ts) and the [Checkout API](app/api/%5BstoreId%5D/checkout/route.ts).
+- The storefront read the catalog and called checkout through `NEXT_PUBLIC_API_URL`. Checkout in Admin used one `FRONTEND_STORE_URL` as the return address. Both the way a shop is chosen and checkout had to change before the per-shop settings could go. See [getting products](https://github.com/koniz-dev/multi-shop-storefront/blob/aafbdaee61ccbb57cf8096f97f49f7671140ba62/actions/get-products.ts) and the [Checkout API](app/api/%5BstoreId%5D/checkout/route.ts).
 
 ## Milestones
 
