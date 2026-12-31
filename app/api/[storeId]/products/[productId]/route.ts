@@ -23,7 +23,7 @@ export async function GET(
     }
 
     const product = await prismadb.product.findUnique({
-      where: { id: productId, storeId, category: { storeId } },
+      where: { id: productId, storeId, status: 'active', category: { storeId } },
       include: {
         category: true,
         variants: {

@@ -17,7 +17,7 @@ export async function GET(
   }
 
   const variants = await prismadb.productVariant.findMany({
-    where: { productId, product: { storeId }, color: { storeId }, size: { storeId } },
+    where: { productId, product: { storeId, status: 'active' }, color: { storeId }, size: { storeId } },
     include: { color: true, size: true, images: true },
     orderBy: { createdAt: 'desc' },
   });

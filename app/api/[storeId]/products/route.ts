@@ -55,9 +55,6 @@ export async function POST(
   }
 }
 
-const validStatuses = ['draft', 'active', 'archived'] as const;
-type ProductStatus = (typeof validStatuses)[number];
-
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ storeId: string }> },
@@ -75,7 +72,6 @@ export async function GET(
 
     const url = new URL(req.url);
     const categoryId = url.searchParams.get('categoryId');
-    const statusParam = url.searchParams.get('status');
     const isFeaturedParam = url.searchParams.get('isFeatured');
 
     const isFeatured =
@@ -85,16 +81,13 @@ export async function GET(
         ? false
         : undefined;
 
-    const status = validStatuses.includes(statusParam as ProductStatus)
-      ? (statusParam as ProductStatus)
-      : undefined;
-
     const products = await prismadb.product.findMany({
       where: {
         storeId,
         category: { storeId },
         ...(categoryId && { categoryId }),
-        ...(status && { status }),
+        // This route is public. Drafts and archived products stay in Admin.
+        status: 'active',
         ...(typeof isFeatured === 'boolean' && { isFeatured }),
       },
       orderBy: {

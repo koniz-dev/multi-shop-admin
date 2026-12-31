@@ -14,8 +14,9 @@ export async function isPublicStore(storeId: string) {
   return !!store && (store.status === null || store.status === 'PUBLISHED');
 }
 
-export async function canReadStoreVariant(storeId: string) {
-  if (await isPublicStore(storeId)) return true;
+// Managers can read every variant. Visitors only see active products of a public shop.
+export async function storeVariantAccess(storeId: string): Promise<'manager' | 'public' | null> {
   const { userId } = await auth();
-  return !!userId && !!(await findManagedStore(userId, storeId));
+  if (userId && await findManagedStore(userId, storeId)) return 'manager';
+  return await isPublicStore(storeId) ? 'public' : null;
 }
